@@ -169,22 +169,36 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           v=${{ needs.build.outputs.version }}
-          cat > notes.md <<EOF
-          ## RedScan für Linux $v
-
-          **Fedora** (x86_64 / aarch64):
-          \`\`\`sh
-          sudo dnf install ./redscan-$v-1.*.rpm
-          \`\`\`
-
-          **Arch Linux** (x86_64):
-          \`\`\`sh
-          sudo pacman -U redscan-bin-$v-1-x86_64.pkg.tar.zst
-          \`\`\`
-          oder aus dem AUR: \`yay -S redscan-bin\`
-
-          **Andere Distributionen:** \`RedScan-Linux-$v-<arch>.tar.gz\` entpacken und \`usr/bin/redscan\` starten
-          (benötigt GTK 4.12+, libadwaita 1.4+, ICU und OpenSSL).
-          EOF
-          sed -i 's/^          //' notes.md
+          base="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}"
+          rx=$(cd dist && ls *.x86_64.rpm); ra=$(cd dist && ls *.aarch64.rpm); ar=$(cd dist && ls *.pkg.tar.zst)
+          {
+            echo "## RedScan für Linux $v"
+            echo
+            echo "### Fedora"
+            echo "dnf lädt das Paket direkt von GitHub und installiert GTK 4, libadwaita & Co. mit."
+            echo
+            echo "**x86_64** (normale PCs und Laptops):"
+            echo '```sh'
+            echo "sudo dnf install $base/$rx"
+            echo '```'
+            echo "**aarch64 / ARM** (z. B. Fedora Asahi Remix auf Apple-Silicon-Macs, Raspberry Pi):"
+            echo '```sh'
+            echo "sudo dnf install $base/$ra"
+            echo '```'
+            echo
+            echo "### Arch Linux (x86_64)"
+            echo '```sh'
+            echo "sudo pacman -U $base/$ar"
+            echo '```'
+            echo 'oder aus dem AUR: `yay -S redscan-bin`'
+            echo
+            echo "### Andere Distributionen"
+            echo "- x86_64: $base/RedScan-Linux-$v-x86_64.tar.gz"
+            echo "- aarch64 / ARM: $base/RedScan-Linux-$v-aarch64.tar.gz"
+            echo
+            echo 'Entpacken und `usr/bin/redscan` starten (benötigt GTK 4.12+, libadwaita 1.4+, ICU und OpenSSL).'
+            echo
+            echo 'Die Architektur zeigt `uname -m` (`x86_64` oder `aarch64`).'
+          } > notes.md
+          cat notes.md
           gh release create "${GITHUB_REF_NAME}" dist/* --title "RedScan für Linux $v" --notes-file notes.md
