@@ -1,0 +1,4 @@
+#!/bin/sh
+# Startet RedScan – funktioniert installiert (/usr/bin → /usr/lib/redscan) und entpackt (tar.gz).
+here=$(dirname "$(readlink -f "$0")")
+exec "$here/../lib/redscan/RedScan" "$@"

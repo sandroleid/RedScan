@@ -12,3 +12,7 @@ artifacts/
 *.user
 .vs/
 dist/
+
+# Linux-CI (lokale Zwischenstände)
+tar/
+smoke/

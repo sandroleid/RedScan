@@ -181,7 +181,7 @@ public class Device : INotifyPropertyChanged
         get
         {
             var blob = SearchBlob;
-            if (IsSelf) return "Windows (dieser PC)";
+            if (IsSelf) return OperatingSystem.IsLinux() ? "Linux (dieser PC)" : OperatingSystem.IsMacOS() ? "macOS (dieser Mac)" : "Windows (dieser PC)";
             if (Model != null)
             {
                 var m = Model.ToLowerInvariant();

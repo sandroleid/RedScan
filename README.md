@@ -1,6 +1,18 @@
 # RedScan
 
-**Netzwerk-Scanner für macOS und Windows – im roten Design.**
+<p align="center">
+  <img src="linux/packaging/icons/128x128/io.github.sandroleid.RedScan.png" width="96" alt="RedScan-Icon">
+</p>
+
+<p align="center">
+  <a href="https://github.com/sandroleid/RedScan/releases"><img alt="Releases" src="https://img.shields.io/github/v/release/sandroleid/RedScan?label=Release&color=E82230"></a>
+  <img alt="macOS" src="https://img.shields.io/badge/macOS-14%2B-1D1012?logo=apple">
+  <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%7C%2011-1D1012?logo=windows">
+  <img alt="Linux" src="https://img.shields.io/badge/Linux-Fedora%20%7C%20Arch-1D1012?logo=linux&logoColor=white">
+  <a href="LICENSE"><img alt="Lizenz" src="https://img.shields.io/badge/Lizenz-GPL--3.0-1D1012"></a>
+</p>
+
+**Netzwerk-Scanner für macOS, Windows und Linux – im roten Design.**
 RedScan findet alle Geräte im lokalen Netz und sammelt so viele Informationen wie möglich: Hersteller, Namen, Modell,
 Betriebssystem, offene Ports, Dienste, Webseiten und Zertifikate.
 
@@ -8,8 +20,28 @@ Betriebssystem, offene Ports, Dienste, Webseiten und Zertifikate.
 |---|---|---|---|
 | **macOS** | Swift / SwiftUI, ohne Abhängigkeiten | Stammverzeichnis | `v…` (z. B. `v1.0.2`) |
 | **Windows** | C# / .NET 8, WinUI 3 | [`windows/`](windows/) | `windows-v…` (z. B. `windows-v1.0.0`) |
+| **Linux** (Fedora, Arch) | C# / .NET 8, GTK 4 / libadwaita | [`linux/`](linux/) | `linux-v…` (z. B. `linux-v1.0.0`) |
 
-## Funktionen (beide Plattformen)
+## Screenshots
+
+**Linux** (Fedora / Arch, GTK 4 + libadwaita) – Geräteansicht mit Detailbereich, dunkel und hell:
+
+![RedScan unter Linux – dunkel](docs/screenshots/linux-dark.png)
+
+| Hell | Verlauf |
+|---|---|
+| ![RedScan unter Linux – hell](docs/screenshots/linux-light.png) | ![RedScan unter Linux – Verlauf](docs/screenshots/linux-history.png) |
+
+**macOS** (SwiftUI) – dunkel und hell:
+
+| Dunkel | Hell |
+|---|---|
+| ![RedScan unter macOS – dunkel](docs/screenshots/macos-dark.png) | ![RedScan unter macOS – hell](docs/screenshots/macos-light.png) |
+
+<sub>Die Screenshots stammen aus den automatischen Starttests (GitHub Actions): Dort scannt RedScan ein kleines
+virtuelles Netz, deshalb erscheinen nur Gateway und das eigene Gerät.</sub>
+
+## Funktionen (alle Plattformen)
 
 - **Geräteerkennung** per Ping-Sweep und ARP-Tabelle (findet auch Geräte, die Ping blockieren), Netze bis /16
 - **Hersteller** aus der MAC-Adresse (~58.000 Einträge), Erkennung privater/zufälliger MAC-Adressen
@@ -59,22 +91,31 @@ Ohne Installation (portable): `RedScan-Windows.zip` aus demselben Release entpac
 
 Voraussetzung: Windows 10 (ab 1809) oder Windows 11, 64-Bit.
 
+### Linux
+
+- **Fedora** (x86_64/aarch64): `sudo dnf install ./redscan-<Version>-1.<fc>.x86_64.rpm`
+- **Arch Linux** (x86_64): `sudo pacman -U redscan-bin-<Version>-1-x86_64.pkg.tar.zst` oder aus dem AUR `yay -S redscan-bin`
+- **Andere Distributionen:** `RedScan-Linux-<Version>-<arch>.tar.gz` entpacken und `usr/bin/redscan` starten.
+
+Die Pakete bringen .NET mit; GTK 4, libadwaita & Co. installiert der Paketmanager. Details in [`linux/README.md`](linux/README.md).
+
 ## Bedienung
 
-| Aktion | macOS | Windows |
-|---|---|---|
-| Netzwerk scannen | ⌘R oder Button „Netzwerk scannen“ | Button „Netzwerk scannen“ |
-| Scan abbrechen | ⌘. | Button „Scan abbrechen“ |
-| Geräte / Verlauf | ⌘1 / ⌘2 | Buttons „Geräte“ / „Verlauf“ |
-| Export | ⌘E (JSON), Menü „Scan“ (CSV) | Export-Button oben rechts |
-| Eigenes Ziel scannen | CIDR ins Feld „Ziel“ eintragen, z. B. `192.168.1.0/24` | ebenso |
-| Hell/Dunkel | Umschalter „Darstellung“ unten in der Seitenleiste | ebenso |
+| Aktion | macOS | Windows | Linux |
+|---|---|---|---|
+| Netzwerk scannen | ⌘R oder Button „Netzwerk scannen“ | Button „Netzwerk scannen“ | Strg+R oder Button |
+| Scan abbrechen | ⌘. | Button „Scan abbrechen“ | Strg+. oder Button |
+| Geräte / Verlauf | ⌘1 / ⌘2 | Buttons „Geräte“ / „Verlauf“ | Strg+1 / Strg+2 |
+| Export | ⌘E (JSON), Menü „Scan“ (CSV) | Export-Button oben rechts | Strg+E (JSON), Strg+Umschalt+E (CSV), Export-Button |
+| Eigenes Ziel scannen | CIDR ins Feld „Ziel“ eintragen, z. B. `192.168.1.0/24` | ebenso | ebenso |
+| Hell/Dunkel | Umschalter „Darstellung“ unten in der Seitenleiste | ebenso | ebenso |
 
 Der Verlauf wird lokal gespeichert:
 macOS unter `~/Library/Application Support/RedScan/history.json`,
-Windows unter `%LOCALAPPDATA%\RedScan\history.json`.
+Windows unter `%LOCALAPPDATA%\RedScan\history.json`,
+Linux unter `~/.local/share/RedScan/history.json`.
 Die gewählte Darstellung (Hell/Dunkel) merkt sich macOS in den App-Einstellungen (UserDefaults, Schlüssel `appearance`),
-Windows in `%LOCALAPPDATA%\RedScan\settings.json`. Beim Start lässt sie sich mit `--theme light` bzw. `--theme dark`
+Windows in `%LOCALAPPDATA%\RedScan\settings.json`, Linux in `~/.local/share/RedScan/settings.json`. Beim Start lässt sie sich mit `--theme light` bzw. `--theme dark`
 einmalig überschreiben.
 
 ## Selbst bauen
@@ -126,6 +167,12 @@ getestet und gebaut – inklusive Installertest (installieren, starten, Update, 
 automatisch ein Release mit Installer und ZIP; die Version im Tag muss zu `<Version>` in
 `windows/src/RedScan.App/RedScan.App.csproj` passen.
 
+### Linux
+
+Siehe [`linux/README.md`](linux/README.md): .NET 8 SDK plus GTK 4/libadwaita, dann
+`dotnet run --project linux/src/RedScan.Linux`. Die Pipeline `.github/workflows/linux.yml` baut RPM, Arch-Paket und
+tar.gz, testet Installation und Start unter Fedora und Arch und erstellt bei einem Tag `linux-v<Version>` das Release.
+
 ### Hersteller-Datenbank aktualisieren
 
 ```sh
@@ -151,12 +198,18 @@ Tools/                      Icon-Generator, Konverter für die Hersteller-DB
 build.sh                    Baut RedScan.app
 
 windows/                    Windows-App (C#/.NET, WinUI 3)
-  src/RedScan.Core/         Scan-Logik: Ping, ARP (iphlpapi), Ports, mDNS, SSDP, NetBIOS, Verlauf …
+  src/RedScan.Core/         Scan-Logik (auch für Linux): Ping, ARP (iphlpapi bzw. /proc/net/arp), Ports, mDNS, SSDP, NetBIOS, Verlauf …
   src/RedScan.Tests/        xUnit-Tests (laufen in CI auf echtem Windows)
   src/RedScan.App/          WinUI-Oberfläche im roten Design
   installer/RedScan.iss     Inno-Setup-Skript für RedScan-Setup-<Version>.exe
 
+linux/                      Linux-App (C#/.NET, GTK 4 / libadwaita), nutzt RedScan.Core
+  src/RedScan.Linux/        Oberfläche im roten Design
+  packaging/                Desktop-Datei, Metainfo, Icons, RPM-Spec, PKGBUILD
+  ci/                       Paketbau und Installationstests (Fedora, Arch)
+
 .github/workflows/windows.yml   Test, Build und Release der Windows-Version
+.github/workflows/linux.yml     Test, Pakete, Installationstests und Release der Linux-Version
 ```
 
 ## Rechtlicher Hinweis
