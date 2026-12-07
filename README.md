@@ -1,5 +1,17 @@
 # RedScan
 
+<p align="center">
+  <img src="linux/packaging/icons/128x128/io.github.sandroleid.RedScan.png" width="96" alt="RedScan-Icon">
+</p>
+
+<p align="center">
+  <a href="https://github.com/sandroleid/RedScan/releases"><img alt="Releases" src="https://img.shields.io/github/v/release/sandroleid/RedScan?label=Release&color=E82230"></a>
+  <img alt="macOS" src="https://img.shields.io/badge/macOS-14%2B-1D1012?logo=apple">
+  <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%7C%2011-1D1012?logo=windows">
+  <img alt="Linux" src="https://img.shields.io/badge/Linux-Fedora%20%7C%20Arch-1D1012?logo=linux&logoColor=white">
+  <a href="LICENSE"><img alt="Lizenz" src="https://img.shields.io/badge/Lizenz-GPL--3.0-1D1012"></a>
+</p>
+
 **Netzwerk-Scanner für macOS, Windows und Linux – im roten Design.**
 RedScan findet alle Geräte im lokalen Netz und sammelt so viele Informationen wie möglich: Hersteller, Namen, Modell,
 Betriebssystem, offene Ports, Dienste, Webseiten und Zertifikate.
@@ -10,7 +22,26 @@ Betriebssystem, offene Ports, Dienste, Webseiten und Zertifikate.
 | **Windows** | C# / .NET 8, WinUI 3 | [`windows/`](windows/) | `windows-v…` (z. B. `windows-v1.0.0`) |
 | **Linux** (Fedora, Arch) | C# / .NET 8, GTK 4 / libadwaita | [`linux/`](linux/) | `linux-v…` (z. B. `linux-v1.0.0`) |
 
-## Funktionen (beide Plattformen)
+## Screenshots
+
+**Linux** (Fedora / Arch, GTK 4 + libadwaita) – Geräteansicht mit Detailbereich, dunkel und hell:
+
+![RedScan unter Linux – dunkel](docs/screenshots/linux-dark.png)
+
+| Hell | Verlauf |
+|---|---|
+| ![RedScan unter Linux – hell](docs/screenshots/linux-light.png) | ![RedScan unter Linux – Verlauf](docs/screenshots/linux-history.png) |
+
+**macOS** (SwiftUI) – dunkel und hell:
+
+| Dunkel | Hell |
+|---|---|
+| ![RedScan unter macOS – dunkel](docs/screenshots/macos-dark.png) | ![RedScan unter macOS – hell](docs/screenshots/macos-light.png) |
+
+<sub>Die Screenshots stammen aus den automatischen Starttests (GitHub Actions): Dort scannt RedScan ein kleines
+virtuelles Netz, deshalb erscheinen nur Gateway und das eigene Gerät.</sub>
+
+## Funktionen (alle Plattformen)
 
 - **Geräteerkennung** per Ping-Sweep und ARP-Tabelle (findet auch Geräte, die Ping blockieren), Netze bis /16
 - **Hersteller** aus der MAC-Adresse (~58.000 Einträge), Erkennung privater/zufälliger MAC-Adressen
