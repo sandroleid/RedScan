@@ -55,7 +55,7 @@ public sealed class RadarView
 
     private void Draw(Cairo.Context cr, int width, int height)
     {
-        double s = Math.Floor(Math.Min(width, height));
+        double s = Math.Floor((double)Math.Min(width, height));
         if (s <= 0) return;
         double r = s / 2;
         double cx = width / 2.0, cy = height / 2.0;
@@ -73,7 +73,7 @@ public sealed class RadarView
         cr.Fill();
 
         // Ringe
-        cr.SetLineWidth(1);
+        cr.LineWidth = 1;
         for (int i = 1; i < 5; i++)
         {
             double d = s * i / 4;
