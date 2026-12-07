@@ -93,11 +93,28 @@ Voraussetzung: Windows 10 (ab 1809) oder Windows 11, 64-Bit.
 
 ### Linux
 
-- **Fedora** (x86_64/aarch64): `sudo dnf install ./redscan-<Version>-1.<fc>.x86_64.rpm`
-- **Arch Linux** (x86_64): `sudo pacman -U redscan-bin-<Version>-1-x86_64.pkg.tar.zst` oder aus dem AUR `yay -S redscan-bin`
-- **Andere Distributionen:** `RedScan-Linux-<Version>-<arch>.tar.gz` entpacken und `usr/bin/redscan` starten.
+**Fedora** – dnf lädt das Paket direkt von GitHub:
 
-Die Pakete bringen .NET mit; GTK 4, libadwaita & Co. installiert der Paketmanager. Details in [`linux/README.md`](linux/README.md).
+```sh
+# x86_64 (normale PCs und Laptops)
+sudo dnf install https://github.com/sandroleid/RedScan/releases/download/linux-v1.0.0/redscan-1.0.0-1.fc45.x86_64.rpm
+
+# aarch64 / ARM (z. B. Fedora Asahi Remix auf Apple-Silicon-Macs, Raspberry Pi)
+sudo dnf install https://github.com/sandroleid/RedScan/releases/download/linux-v1.0.0/redscan-1.0.0-1.fc45.aarch64.rpm
+```
+
+**Arch Linux** (x86_64):
+
+```sh
+sudo pacman -U https://github.com/sandroleid/RedScan/releases/download/linux-v1.0.0/redscan-bin-1.0.0-1-x86_64.pkg.tar.zst
+```
+
+oder aus dem AUR: `yay -S redscan-bin`
+
+**Andere Distributionen:** [`RedScan-Linux-1.0.0-x86_64.tar.gz`](https://github.com/sandroleid/RedScan/releases/download/linux-v1.0.0/RedScan-Linux-1.0.0-x86_64.tar.gz) bzw.
+[`RedScan-Linux-1.0.0-aarch64.tar.gz`](https://github.com/sandroleid/RedScan/releases/download/linux-v1.0.0/RedScan-Linux-1.0.0-aarch64.tar.gz) (ARM) entpacken und `usr/bin/redscan` starten.
+
+Die Architektur zeigt `uname -m` (`x86_64` oder `aarch64`). Die Pakete bringen .NET mit; GTK 4, libadwaita & Co. installiert der Paketmanager. Details in [`linux/README.md`](linux/README.md).
 
 ## Bedienung
 

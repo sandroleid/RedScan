@@ -10,28 +10,57 @@ Gebaut und auf echtem Fedora und Arch Linux getestet über GitHub Actions (insta
 
 Alle Downloads unter [Releases](https://github.com/sandroleid/RedScan/releases) (Tag `linux-v…`).
 
-### Fedora (x86_64 und aarch64)
+### Fedora
+
+dnf lädt das Paket direkt von GitHub und installiert GTK 4, libadwaita und die übrigen Abhängigkeiten automatisch mit.
+
+**x86_64** (normale PCs und Laptops):
 
 ```sh
-sudo dnf install ./redscan-<Version>-1.<fc>.x86_64.rpm
+sudo dnf install https://github.com/sandroleid/RedScan/releases/download/linux-v1.0.0/redscan-1.0.0-1.fc45.x86_64.rpm
 ```
 
-dnf installiert GTK 4, libadwaita und die übrigen Abhängigkeiten automatisch mit. RedScan erscheint danach im
-GNOME-Startmenü. **Update:** neues RPM genauso installieren. **Deinstallieren:** `sudo dnf remove redscan`.
+**aarch64 / ARM** (z. B. Fedora Asahi Remix auf Apple-Silicon-Macs, Raspberry Pi):
+
+```sh
+sudo dnf install https://github.com/sandroleid/RedScan/releases/download/linux-v1.0.0/redscan-1.0.0-1.fc45.aarch64.rpm
+```
+
+RedScan erscheint danach im GNOME-Startmenü (oder im Terminal: `redscan`).
+**Update:** den Befehl mit der URL der neuen Version ausführen. **Deinstallieren:** `sudo dnf remove redscan`.
+
+Welche Architektur du hast, zeigt `uname -m` (`x86_64` oder `aarch64`).
 
 ### Arch Linux (x86_64)
 
+pacman kann das Paket ebenfalls direkt von GitHub laden:
+
 ```sh
-sudo pacman -U redscan-bin-<Version>-1-x86_64.pkg.tar.zst
+sudo pacman -U https://github.com/sandroleid/RedScan/releases/download/linux-v1.0.0/redscan-bin-1.0.0-1-x86_64.pkg.tar.zst
 ```
 
 oder aus dem AUR (sobald veröffentlicht): `yay -S redscan-bin` bzw. `paru -S redscan-bin`.
 **Deinstallieren:** `sudo pacman -R redscan-bin`.
 
-### Andere Distributionen
+### Andere Distributionen (x86_64 und ARM)
 
-`RedScan-Linux-<Version>-<arch>.tar.gz` entpacken und `usr/bin/redscan` starten. Benötigt GTK 4.12+,
-libadwaita 1.4+, ICU und OpenSSL aus der Distribution. .NET muss **nicht** installiert sein (self-contained).
+Archiv herunterladen, entpacken und starten:
+
+```sh
+# x86_64
+curl -LO https://github.com/sandroleid/RedScan/releases/download/linux-v1.0.0/RedScan-Linux-1.0.0-x86_64.tar.gz
+tar -xzf RedScan-Linux-1.0.0-x86_64.tar.gz
+./redscan-1.0.0-x86_64/usr/bin/redscan
+
+# aarch64 / ARM
+curl -LO https://github.com/sandroleid/RedScan/releases/download/linux-v1.0.0/RedScan-Linux-1.0.0-aarch64.tar.gz
+tar -xzf RedScan-Linux-1.0.0-aarch64.tar.gz
+./redscan-1.0.0-aarch64/usr/bin/redscan
+```
+
+Benötigt GTK 4.12+, libadwaita 1.4+, ICU und OpenSSL aus der Distribution. .NET muss **nicht** installiert sein (self-contained).
+
+Alle Dateien und Prüfsummen: [Release linux-v1.0.0](https://github.com/sandroleid/RedScan/releases/tag/linux-v1.0.0).
 
 ### Hinweise
 
