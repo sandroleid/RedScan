@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=RedScan
+GenericName=Netzwerk-Scanner
+Comment=Geräte, Hersteller, Ports und Dienste im lokalen Netz finden
+Exec=redscan
+Icon=io.github.sandroleid.RedScan
+Terminal=false
+Categories=Network;Monitor;GTK;
+Keywords=network;scanner;lan;ping;port;wake-on-lan;netzwerk;geräte;
+StartupNotify=true
+StartupWMClass=io.github.sandroleid.RedScan

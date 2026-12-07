@@ -23,7 +23,7 @@ public static class NetworkDetector
                 u.Address.AddressFamily == AddressFamily.InterNetwork && u.IPv4Mask != null && !IsApipa(u.Address));
             if (addr is null) continue;
             // Kabel bevorzugen, sonst erstes brauchbares Interface
-            if (chosen is null || ni.NetworkInterfaceType == NetworkInterfaceType.Ethernet)
+            if (chosen is null || (ni.NetworkInterfaceType == NetworkInterfaceType.Ethernet && !IsWireless(ni)))
             {
                 chosen = ni;
                 chosenAddr = addr;
@@ -57,6 +57,12 @@ public static class NetworkDetector
 
         var gw = p.GatewayAddresses.FirstOrDefault(g => g.Address.AddressFamily == AddressFamily.InterNetwork)?.Address.ToString();
         var dns = p.DnsAddresses.Where(a => a.AddressFamily == AddressFamily.InterNetwork).Select(a => a.ToString()).Distinct().ToList();
+        // Linux mit systemd-resolved: /etc/resolv.conf nennt nur den lokalen Stub 127.0.0.53 → echte Server erfragen
+        if (OperatingSystem.IsLinux() && (dns.Count == 0 || dns.All(d => d.StartsWith("127."))))
+        {
+            var real = ResolvectlDns(chosen.Name);
+            if (real.Count > 0) dns = real;
+        }
         var macBytes = chosen.GetPhysicalAddress().GetAddressBytes();
         var mac = macBytes.Length == 6 ? IPv4.MacFromBytes(macBytes) : null;
 
@@ -69,7 +75,7 @@ public static class NetworkDetector
             Mac = mac,
             Gateway = gw,
             Dns = dns,
-            Ssid = chosen.NetworkInterfaceType == NetworkInterfaceType.Wireless80211 ? WifiSsid() : null,
+            Ssid = IsWireless(chosen) ? (OperatingSystem.IsLinux() ? LinuxWifiSsid(chosen.Name) : WifiSsid()) : null,
             Cidr = cidr,
             Hosts = hosts,
             Note = note
@@ -81,6 +87,86 @@ public static class NetworkDetector
         var b = a.GetAddressBytes();
         return b[0] == 169 && b[1] == 254;
     }
+
+    /// <summary>WLAN-Interface? Linux meldet WLAN als Ethernet – dort zeigt /sys/class/net/&lt;if&gt;/wireless es an.</summary>
+    private static bool IsWireless(NetworkInterface ni)
+    {
+        if (ni.NetworkInterfaceType == NetworkInterfaceType.Wireless80211) return true;
+        if (!OperatingSystem.IsLinux()) return false;
+        try { return Directory.Exists($"/sys/class/net/{ni.Name}/wireless") || Directory.Exists($"/sys/class/net/{ni.Name}/phy80211"); }
+        catch { return false; }
+    }
+
+    private static string? Run(string file, string args, int timeoutMs = 2000)
+    {
+        try
+        {
+            var psi = new ProcessStartInfo(file, args)
+            {
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            using var proc = Process.Start(psi);
+            if (proc is null) return null;
+            var output = proc.StandardOutput.ReadToEndAsync();
+            if (!proc.WaitForExit(timeoutMs)) { try { proc.Kill(); } catch { } return null; }
+            return output.Result;
+        }
+        catch { return null; }
+    }
+
+    /// <summary>SSID unter Linux: NetworkManager (nmcli), sonst iwgetid bzw. iw.</summary>
+    private static string? LinuxWifiSsid(string iface)
+    {
+        var nm = ParseNmcliSsid(Run("nmcli", "-t -f active,ssid,device dev wifi list --rescan no") ?? "", iface);
+        if (!string.IsNullOrEmpty(nm)) return nm;
+        var iwget = Run("iwgetid", $"{iface} -r")?.Trim();
+        if (!string.IsNullOrEmpty(iwget)) return iwget;
+        var iw = Run("iw", $"dev {iface} link");
+        if (iw != null)
+        {
+            var m = Regex.Match(iw, @"^\s*SSID:\s*(.+)$", RegexOptions.Multiline);
+            if (m.Success) return m.Groups[1].Value.Trim();
+        }
+        return null;
+    }
+
+    /// <summary>Aus "nmcli -t -f active,ssid,device dev wifi" die aktive SSID (für das Interface) lesen.
+    /// Doppelpunkte in der SSID sind von nmcli als "\:" maskiert.</summary>
+    public static string? ParseNmcliSsid(string output, string? iface = null)
+    {
+        string? any = null;
+        foreach (var raw in output.Split('\n'))
+        {
+            var line = raw.TrimEnd('\r');
+            var parts = Regex.Split(line, @"(?<!\\):").Select(x => x.Replace("\\:", ":")).ToArray();
+            if (parts.Length < 2) continue;
+            if (!parts[0].Equals("yes", StringComparison.OrdinalIgnoreCase) && !parts[0].Equals("ja", StringComparison.OrdinalIgnoreCase)) continue;
+            var ssid = parts[1];
+            if (string.IsNullOrEmpty(ssid)) continue;
+            if (iface == null || parts.Length < 3 || parts[2] == iface) return ssid;
+            any ??= ssid;
+        }
+        return any;
+    }
+
+    /// <summary>DNS-Server eines Interfaces über systemd-resolved ("resolvectl dns &lt;if&gt;").</summary>
+    private static List<string> ResolvectlDns(string iface)
+    {
+        var output = Run("resolvectl", $"dns {iface}") ?? "";
+        var list = ParseResolvectlDns(output);
+        if (list.Count == 0) list = ParseResolvectlDns(Run("resolvectl", "dns") ?? "");
+        return list;
+    }
+
+    public static List<string> ParseResolvectlDns(string output) =>
+        Regex.Matches(output, @"\b(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})\b")
+             .Select(m => m.Groups[1].Value)
+             .Where(ip => IPv4.ToUInt32(ip) != null && !ip.StartsWith("127."))
+             .Distinct()
+             .ToList();
 
     private static string? WifiSsid()
     {

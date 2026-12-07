@@ -2,7 +2,8 @@ using System.Runtime.InteropServices;
 
 namespace RedScan.Core.Probes;
 
-/// <summary>Liest die ARP-Tabelle über die Windows-IP-Helper-API (iphlpapi, GetIpNetTable).</summary>
+/// <summary>Liest die ARP-Tabelle: unter Windows über die IP-Helper-API (iphlpapi, GetIpNetTable),
+/// unter Linux aus <c>/proc/net/arp</c>.</summary>
 public static class ArpTable
 {
     public readonly record struct Entry(string Ip, string Mac);
@@ -21,6 +22,37 @@ public static class ArpTable
                .ToHashSet();
 
     public static List<Entry> Read()
+    {
+        if (OperatingSystem.IsLinux())
+        {
+            try { return ParseProcNetArp(File.ReadAllText("/proc/net/arp")); }
+            catch { return new List<Entry>(); }
+        }
+        return ReadWindows();
+    }
+
+    /// <summary>Wertet den Inhalt von /proc/net/arp aus (Spalten: IP, HW-Typ, Flags, MAC, Maske, Gerät).
+    /// Unvollständige Einträge (Flags 0x0) und Broadcast/Multicast werden übersprungen.</summary>
+    public static List<Entry> ParseProcNetArp(string content)
+    {
+        var result = new List<Entry>();
+        foreach (var line in content.Split('\n').Skip(1))
+        {
+            var cols = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            if (cols.Length < 4) continue;
+            if (IPv4.ToUInt32(cols[0]) is null) continue;
+            if (cols[1] != "0x1") continue;                      // nur Ethernet
+            if (!int.TryParse(cols[2].Replace("0x", ""), System.Globalization.NumberStyles.HexNumber, null, out var flags)) continue;
+            if ((flags & 0x2) == 0) continue;                    // ATF_COM fehlt → unvollständig
+            var mac = cols[3].ToUpperInvariant();
+            if (!System.Text.RegularExpressions.Regex.IsMatch(mac, "^([0-9A-F]{2}:){5}[0-9A-F]{2}$")) continue;
+            if (mac == "FF:FF:FF:FF:FF:FF" || mac == "00:00:00:00:00:00" || mac.StartsWith("01:00:5E")) continue;
+            result.Add(new Entry(cols[0], mac));
+        }
+        return result;
+    }
+
+    private static List<Entry> ReadWindows()
     {
         var result = new List<Entry>();
         int size = 0;

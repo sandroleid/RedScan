@@ -306,3 +306,56 @@ public class DeviceNotifyTests
         Assert.DoesNotContain("PropertyChanged", json);
     }
 }
+
+public class LinuxProbeTests
+{
+    // Reine Text-Auswertung – läuft auf jedem Betriebssystem.
+
+    [Fact]
+    public void ProcNetArp_ParsesCompleteEntriesOnly()
+    {
+        const string content =
+            "IP address       HW type     Flags       HW address            Mask     Device\n" +
+            "192.168.1.1      0x1         0x2         aa:bb:cc:dd:ee:01     *        wlp2s0\n" +
+            "192.168.1.20     0x1         0x0         00:00:00:00:00:00     *        wlp2s0\n" +
+            "192.168.1.30     0x1         0x6         aa:bb:cc:dd:ee:03     *        enp3s0\n" +
+            "192.168.1.255    0x1         0x2         ff:ff:ff:ff:ff:ff     *        wlp2s0\n";
+        var entries = ArpTable.ParseProcNetArp(content);
+        Assert.Equal(2, entries.Count);
+        Assert.Equal(new ArpTable.Entry("192.168.1.1", "AA:BB:CC:DD:EE:01"), entries[0]);
+        Assert.Equal(new ArpTable.Entry("192.168.1.30", "AA:BB:CC:DD:EE:03"), entries[1]);
+    }
+
+    [Fact]
+    public void ProcNetArp_EmptyOrHeaderOnly()
+    {
+        Assert.Empty(ArpTable.ParseProcNetArp(""));
+        Assert.Empty(ArpTable.ParseProcNetArp("IP address       HW type     Flags       HW address            Mask     Device\n"));
+    }
+
+    [Fact]
+    public void Nmcli_ActiveSsid()
+    {
+        const string output = "no:Nachbar:wlp2s0\nyes:Mein\\:WLAN:wlp2s0\nno::wlp2s0\n";
+        Assert.Equal("Mein:WLAN", NetworkDetector.ParseNmcliSsid(output, "wlp2s0"));
+        Assert.Equal("Mein:WLAN", NetworkDetector.ParseNmcliSsid(output));
+        Assert.Null(NetworkDetector.ParseNmcliSsid("no:Nachbar:wlp2s0\n", "wlp2s0"));
+    }
+
+    [Fact]
+    public void Resolvectl_Dns()
+    {
+        Assert.Equal(new List<string> { "192.168.1.1", "1.1.1.1" },
+            NetworkDetector.ParseResolvectlDns("Link 3 (wlp2s0): 192.168.1.1 1.1.1.1 fe80::1\n"));
+        Assert.Equal(new List<string> { "9.9.9.9" },
+            NetworkDetector.ParseResolvectlDns("Global: 127.0.0.53 9.9.9.9\nLink 2 (enp3s0):\n"));
+    }
+
+    [Fact]
+    public void OsGuess_SelfMatchesPlatform()
+    {
+        var d = new Device { Ip = "10.0.0.2", IsSelf = true };
+        var expected = OperatingSystem.IsLinux() ? "Linux" : OperatingSystem.IsMacOS() ? "macOS" : "Windows";
+        Assert.StartsWith(expected, d.OsGuess);
+    }
+}

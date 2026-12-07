@@ -1,0 +1,21 @@
+# Maintainer: sandroleid <https://github.com/sandroleid>
+# AUR-Paket „redscan-bin“: fertige Linux-Version aus den GitHub-Releases.
+pkgname=redscan-bin
+pkgver=@VERSION@
+pkgrel=1
+pkgdesc="Netzwerk-Scanner im roten Design – Geräte, Hersteller, Ports, Dienste (GTK 4 / libadwaita)"
+arch=('x86_64' 'aarch64')
+url="https://github.com/sandroleid/RedScan"
+license=('GPL-3.0-only')
+depends=('gtk4' 'libadwaita' 'icu' 'openssl' 'iputils' 'hicolor-icon-theme' 'librsvg' 'glibc' 'gcc-libs' 'zlib')
+provides=('redscan')
+conflicts=('redscan')
+options=('!strip' '!debug')
+source_x86_64=("RedScan-Linux-${pkgver}-x86_64.tar.gz::https://github.com/sandroleid/RedScan/releases/download/linux-v${pkgver}/RedScan-Linux-${pkgver}-x86_64.tar.gz")
+source_aarch64=("RedScan-Linux-${pkgver}-aarch64.tar.gz::https://github.com/sandroleid/RedScan/releases/download/linux-v${pkgver}/RedScan-Linux-${pkgver}-aarch64.tar.gz")
+sha256sums_x86_64=('@SHA_X86_64@')
+sha256sums_aarch64=('@SHA_AARCH64@')
+
+package() {
+  cp -a "${srcdir}/redscan-${pkgver}-${CARCH}/usr" "${pkgdir}/"
+}

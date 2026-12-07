@@ -1,0 +1,189 @@
+name: Linux
+
+on:
+  push:
+    paths:
+      - 'linux/**'
+      - 'windows/src/RedScan.Core/**'
+      - 'windows/src/RedScan.Tests/**'
+      - 'LICENSE'
+      - '.github/workflows/linux.yml'
+    tags: ['linux-v*']
+  pull_request:
+    paths:
+      - 'linux/**'
+      - 'windows/src/RedScan.Core/**'
+      - 'windows/src/RedScan.Tests/**'
+      - '.github/workflows/linux.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    name: Test (Core-Logik auf Linux)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: .NET einrichten
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Tests ausführen
+        run: dotnet test windows/src/RedScan.Tests/RedScan.Tests.csproj -c Release --logger "console;verbosity=normal"
+
+  build:
+    name: Bauen + Pakete (${{ matrix.arch }})
+    needs: test
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+            rid: linux-x64
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+            rid: linux-arm64
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: .NET einrichten
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Version ermitteln
+        id: version
+        run: |
+          v=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' linux/src/RedScan.Linux/RedScan.Linux.csproj | head -n1)
+          [ -n "$v" ] || { echo "::error::<Version> fehlt in RedScan.Linux.csproj"; exit 1; }
+          if [[ "$GITHUB_REF" == refs/tags/linux-v* && "${GITHUB_REF#refs/tags/linux-v}" != "$v" ]]; then
+            echo "::error::Tag ${GITHUB_REF#refs/tags/} passt nicht zur Version $v in RedScan.Linux.csproj"; exit 1
+          fi
+          grep -q "release version=\"$v\"" linux/packaging/io.github.sandroleid.RedScan.metainfo.xml \
+            || echo "::warning::Version $v fehlt in den <releases> der metainfo.xml"
+          echo "App-Version: $v"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+      - name: App veröffentlichen (self-contained)
+        run: |
+          dotnet publish linux/src/RedScan.Linux/RedScan.Linux.csproj -c Release -r ${{ matrix.rid }} --self-contained true \
+            -p:DebugType=none -o publish
+          ls -la publish | head -n 40
+      - name: Dateien bereitstellen + tar.gz
+        run: |
+          v=${{ steps.version.outputs.version }}
+          root=redscan-$v-${{ matrix.arch }}
+          bash linux/packaging/stage.sh publish "tar/$root"
+          mkdir -p dist
+          tar -C tar -czf "dist/RedScan-Linux-$v-${{ matrix.arch }}.tar.gz" "$root"
+          ls -la dist
+      - name: RPM bauen (Fedora)
+        run: |
+          docker run --rm -v "$PWD:/w" -w /w fedora:latest \
+            bash linux/ci/rpm.sh ${{ steps.version.outputs.version }} "tar/redscan-${{ steps.version.outputs.version }}-${{ matrix.arch }}" dist
+      - name: Arch-Paket bauen
+        if: matrix.arch == 'x86_64'
+        run: |
+          docker run --rm -v "$PWD:/w" -w /w archlinux:latest \
+            bash linux/ci/arch.sh ${{ steps.version.outputs.version }} "dist/RedScan-Linux-${{ steps.version.outputs.version }}-x86_64.tar.gz" dist
+      - name: Pakete hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: RedScan-Linux-${{ matrix.arch }}
+          path: dist/*
+          if-no-files-found: error
+
+  smoke:
+    name: Installieren + Starten (${{ matrix.distro }}, ${{ matrix.arch }})
+    needs: build
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - distro: fedora
+            image: fedora:latest
+            arch: x86_64
+            runner: ubuntu-24.04
+            pattern: '*.rpm'
+          - distro: fedora
+            image: fedora:latest
+            arch: aarch64
+            runner: ubuntu-24.04-arm
+            pattern: '*.rpm'
+          - distro: arch
+            image: archlinux:latest
+            arch: x86_64
+            runner: ubuntu-24.04
+            pattern: '*.pkg.tar.zst'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: RedScan-Linux-${{ matrix.arch }}
+          path: dist
+      - name: Paket installieren, scannen, Screenshots, deinstallieren
+        run: |
+          pkg=$(ls dist/${{ matrix.pattern }} | head -n1)
+          echo "Paket: $pkg"
+          docker run --rm -v "$PWD:/w" -w /w ${{ matrix.image }} bash linux/ci/smoke.sh ${{ matrix.distro }} "$pkg" "smoke"
+      - name: Ergebnisse hochladen
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Starttest-${{ matrix.distro }}-${{ matrix.arch }}
+          path: smoke/*
+          if-no-files-found: warn
+
+  release:
+    name: Release
+    if: startsWith(github.ref, 'refs/tags/linux-v')
+    needs: [build, smoke]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: RedScan-Linux-*
+          path: dist
+          merge-multiple: true
+      - name: AUR-PKGBUILD erzeugen
+        run: |
+          v=${{ needs.build.outputs.version }}
+          sx=$(sha256sum "dist/RedScan-Linux-$v-x86_64.tar.gz" | cut -d' ' -f1)
+          sa=$(sha256sum "dist/RedScan-Linux-$v-aarch64.tar.gz" | cut -d' ' -f1)
+          mkdir -p aur
+          sed -e "s/@VERSION@/$v/" -e "s/@SHA_X86_64@/$sx/" -e "s/@SHA_AARCH64@/$sa/" linux/packaging/arch/PKGBUILD.in > aur/PKGBUILD
+          docker run --rm -v "$PWD/aur:/aur" archlinux:latest bash -c \
+            'useradd -m b && chown -R b /aur && su b -c "cd /aur && makepkg --printsrcinfo > .SRCINFO"'
+          cp aur/PKGBUILD dist/PKGBUILD
+          cp aur/.SRCINFO dist/SRCINFO
+          (cd dist && sha256sum * > SHA256SUMS)
+          ls -la dist
+      - name: Release veröffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=${{ needs.build.outputs.version }}
+          cat > notes.md <<EOF
+          ## RedScan für Linux $v
+
+          **Fedora** (x86_64 / aarch64):
+          \`\`\`sh
+          sudo dnf install ./redscan-$v-1.*.rpm
+          \`\`\`
+
+          **Arch Linux** (x86_64):
+          \`\`\`sh
+          sudo pacman -U redscan-bin-$v-1-x86_64.pkg.tar.zst
+          \`\`\`
+          oder aus dem AUR: \`yay -S redscan-bin\`
+
+          **Andere Distributionen:** \`RedScan-Linux-$v-<arch>.tar.gz\` entpacken und \`usr/bin/redscan\` starten
+          (benötigt GTK 4.12+, libadwaita 1.4+, ICU und OpenSSL).
+          EOF
+          sed -i 's/^          //' notes.md
+          gh release create "${GITHUB_REF_NAME}" dist/* --title "RedScan für Linux $v" --notes-file notes.md
