@@ -567,7 +567,7 @@ public sealed class MainWindow
         {
             var d = target[i];
             if (i < _shown.Count && ReferenceEquals(_shown[i], d)) continue;
-            int at = _shown.FindIndex(i + 1, x => ReferenceEquals(x, d));
+            int at = i + 1 < _shown.Count ? _shown.FindIndex(i + 1, x => ReferenceEquals(x, d)) : -1;
             if (at >= 0)
             {
                 _tiles.Remove(_cards[d].Child);

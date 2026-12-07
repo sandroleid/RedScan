@@ -10,12 +10,12 @@ case $distro in
   fedora)
     dnf install -y -q xorg-x11-server-Xvfb ImageMagick iproute dejavu-sans-fonts dejavu-sans-mono-fonts >/dev/null
     dnf install -y "$pkg"
-    rpm -ql redscan | head -n 20
+    rpm -ql redscan | grep -v "^/usr/lib/redscan/" || true
     ;;
   arch)
     pacman -Syu --noconfirm --needed xorg-server-xvfb imagemagick iproute2 ttf-dejavu >/dev/null
     pacman -U --noconfirm "$pkg"
-    pacman -Ql redscan-bin | head -n 20
+    pacman -Ql redscan-bin | grep -v " /usr/lib/redscan/." || true
     ;;
 esac
 echo "::endgroup::"
