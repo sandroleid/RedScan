@@ -72,11 +72,15 @@ public static class Ui
         b.SetSizeRequest(box, box);
         b.SetHalign(Gtk.Align.Start);
         b.SetValign(Gtk.Align.Start);
+        b.SetHexpand(false);
+        b.SetVexpand(false);
+        // Symbol mittig, ohne dass sich die Fläche ausdehnt (hexpand/vexpand würde an die Eltern weitergegeben)
         var img = Icons.Make(icon, iconSize, IconColor.White);
         img.SetHalign(Gtk.Align.Center);
         img.SetValign(Gtk.Align.Center);
-        img.SetVexpand(true);
-        img.SetHexpand(true);
+        int pad = (box - iconSize) / 2;
+        img.SetMarginTop(pad);
+        img.SetMarginBottom(box - iconSize - pad);
         b.Append(img);
         return (b, img);
     }

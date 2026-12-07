@@ -355,6 +355,7 @@ public sealed class MainWindow
         knownScroll.SetPolicy(Gtk.PolicyType.Never, Gtk.PolicyType.Automatic);
         knownScroll.SetHexpand(true);
         var knownCol = Ui.VBox(0);
+        knownCol.SetValign(Gtk.Align.Start);
         _historyEmpty = Ui.Label("Noch keine Geräte im Verlauf – starte einen Scan.", "fs12", "rs-dim");
         _knownList = Ui.VBox(6);
         knownCol.Append(_historyEmpty);
@@ -377,6 +378,7 @@ public sealed class MainWindow
         scanScroll.SetPolicy(Gtk.PolicyType.Never, Gtk.PolicyType.Automatic);
         scanScroll.SetVexpand(true);
         _scanList = Ui.VBox(6);
+        _scanList.SetValign(Gtk.Align.Start);
         scanScroll.SetChild(_scanList);
         scansCol.Append(scanScroll);
         hist.Append(scansCol);
@@ -737,8 +739,10 @@ public sealed class MainWindow
         // Kopf: Symbol + Schließen
         var top = Ui.HBox(0);
         var icon = Ui.IconBox(Icons.ForKind(d.Kind), 58, 26, "rs-iconbox58").Box;
-        icon.SetHexpand(true);
         top.Append(icon);
+        var spacer = Ui.HBox(0);
+        spacer.SetHexpand(true);
+        top.Append(spacer);
         var close = Ui.Button(Icons.Make("close", 12, IconColor.Dim), "rs-close");
         close.SetValign(Gtk.Align.Start);
         close.SetTooltipText("Schließen");
@@ -910,8 +914,10 @@ public sealed class DeviceCard
         var top = Ui.HBox(0);
         Gtk.Box iconBox;
         (iconBox, _icon) = Ui.IconBox("unknown", 42, 19, "rs-iconbox42");
-        iconBox.SetHexpand(true);
         top.Append(iconBox);
+        var spacer = Ui.HBox(0);
+        spacer.SetHexpand(true);
+        top.Append(spacer);
         _gateway = Ui.HBox(0, "rs-gw-pill", "rs-gradient");
         _gateway.SetValign(Gtk.Align.Start);
         _gateway.Append(Gtk.Label.New("Gateway"));
