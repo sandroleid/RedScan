@@ -344,17 +344,17 @@ jobs:
           files: |
             ${{ steps.setup.outputs.exe }}
             ${{ steps.pack.outputs.zip }}
-          name: RedScan für Windows ${{ github.ref_name }}
+          name: RedScan for Windows ${{ steps.version.outputs.version }}
           body: |
-            Windows-Version von RedScan (C#/.NET, WinUI). Von GitHub Actions auf echtem Windows gebaut und getestet.
+            Network scanner for Windows (C#/.NET, WinUI 3) – English (default) and German, Settings tab for language and appearance.
+            Built and tested on real Windows by GitHub Actions.
 
-            **Installation:** `RedScan-Setup-${{ steps.version.outputs.version }}.exe` herunterladen und ausführen.
-            Der Installer legt RedScan unter `C:\Program Files\RedScan` ab, erstellt einen Startmenü-Eintrag
-            (optional eine Desktop-Verknüpfung) und trägt die App unter „Apps & Features“ ein (dort auch deinstallierbar).
-            Eine ältere Installation wird dabei automatisch aktualisiert. Die App ist self-contained (kein .NET nötig).
-            Installer und App sind nicht signiert: Zeigt SmartScreen eine Warnung, „Weitere Informationen → Trotzdem ausführen“ wählen.
+            **Install:** download and run `RedScan-Setup-${{ steps.version.outputs.version }}.exe`.
+            The installer puts RedScan into `C:\Program Files\RedScan`, adds a Start menu entry (desktop shortcut optional)
+            and registers the app under "Installed apps" (uninstall from there). An older installation is updated in place.
+            The app is self-contained (no .NET needed). Installer and app are not signed: if SmartScreen warns,
+            choose "More info → Run anyway".
 
-            Ohne Installation: `RedScan-Windows.zip` entpacken und `RedScan.exe` starten (portable).
+            **Portable:** extract `RedScan-Windows.zip` and start `RedScan.exe`.
 
-            Die macOS-Version findest du in den übrigen Releases (Tags `v*`).
-            Scanne nur Netzwerke, für die du eine Erlaubnis hast.
+            Only scan networks you own or are allowed to scan.

@@ -1,95 +1,101 @@
-# RedScan für Windows
+# RedScan for Windows
 
-**Netzwerk-Scanner für Windows (C#/.NET, WinUI 3) – im roten Design.**
-Findet alle Geräte im lokalen Netz und sammelt so viele Informationen wie möglich:
-Hersteller, Namen, Modell, Betriebssystem, offene Ports, Dienste, Webseiten und Zertifikate.
+**Network scanner for Windows (C#/.NET, WinUI 3) – in a red design.**
+Finds every device on your local network and collects as much information as possible:
+vendor, name, model, operating system, open ports, services, web pages and certificates.
+The app is available in English (default) and German.
 
-Dies ist die Windows-Version im selben Repo wie die macOS-App (die liegt im Projekt-Stammverzeichnis).
-Gebaut und auf echtem Windows getestet über GitHub Actions.
+This is the Windows version in the same repository as the macOS app (repository root) and the Linux app ([`../linux`](../linux)).
+Built and tested on real Windows by GitHub Actions.
 
-## Funktionen
+## Features
 
-- **Geräteerkennung** per Ping-Sweep und ARP-Tabelle (Windows-IP-Helper-API)
-- **Hersteller** aus der MAC-Adresse (~58.000 Einträge), Erkennung privater/zufälliger MAC-Adressen
-- **Namen** über mDNS/Bonjour, NetBIOS, Reverse-DNS und UPnP
-- **Bonjour-Dienste** inkl. TXT-Daten (AirPlay, HomeKit, Drucker, Google Cast, Spotify Connect …)
-- **UPnP/SSDP**: Gerätename, Hersteller, Modell, Seriennummer, Admin-URL
-- **Port-Scan** (~70 typische Ports) und **Tiefenscan** pro Gerät (Ports 1–1024 + bekannte Dienst-Ports)
-- **Banner & Web**: SSH/FTP-Versionen, HTTP-Server, Seitentitel, TLS-Zertifikat
-- **Automatische Einordnung** als Smartphone, Router, Drucker, TV, NAS, Kamera, Smart-Home-Gerät … plus OS-Schätzung
-- **Verlauf**: jeder Scan wird gespeichert, neue und verschwundene Geräte werden markiert
-- **Wake-on-LAN**: Geräte per Magic Packet aufwecken – auch offline Geräte aus dem Verlauf
-- Kachelansicht mit Suche und Detailbereich, **Export als JSON oder CSV**
-- **Hell/Dunkel-Modus**: Umschalter „Darstellung“ unten in der Seitenleiste (Standard: Dunkel), wirkt sofort, gespeichert in `%LOCALAPPDATA%\RedScan\settings.json`
+- **Device discovery** via ping sweep and ARP table (Windows IP Helper API)
+- **Vendor** from the MAC address (~58,000 entries), detection of private/randomized MAC addresses
+- **Names** via mDNS/Bonjour, NetBIOS, reverse DNS and UPnP
+- **Bonjour services** incl. TXT records (AirPlay, HomeKit, printers, Google Cast, Spotify Connect …)
+- **UPnP/SSDP**: device name, manufacturer, model, serial number, admin URL
+- **Port scan** (~70 common ports) and a **deep scan** per device (ports 1–1024 + well-known service ports)
+- **Banners & web**: SSH/FTP versions, HTTP server, page title, TLS certificate
+- **Automatic classification** as smartphone, router, printer, TV, NAS, camera, smart home device … plus an OS guess
+- **History**: every scan is saved, new and vanished devices are highlighted
+- **Wake-on-LAN**: wake devices with a magic packet – even offline devices from the history
+- Tile view with search and detail pane, **export as JSON or CSV**
+- **Settings tab** (gear icon in the sidebar): language (English/German), appearance (dark/light) and app info –
+  applied immediately and saved in `%LOCALAPPDATA%\RedScan\settings.json`
 
 ## Installation
 
-1. Aus den [Releases](https://github.com/sandroleid/RedScan/releases) (Tag `windows-v…`)
-   `RedScan-Setup-<Version>.exe` herunterladen und ausführen, die UAC-Abfrage bestätigen.
-2. Der Installer legt RedScan unter `C:\Program Files\RedScan` ab, erstellt einen Startmenü-Eintrag
-   (Desktop-Verknüpfung optional) und trägt die App unter „Apps & Features“ ein (dort deinstallierbar).
-   Ein neuerer Installer aktualisiert eine bestehende Installation. Die App ist self-contained –
-   .NET oder das Windows App SDK müssen **nicht** installiert sein.
-3. **Windows SmartScreen** blendet evtl. eine Warnung ein (Installer und App sind nicht signiert):
-   „Weitere Informationen“ → „Trotzdem ausführen“.
+1. Download `RedScan-Setup-<version>.exe` from the [Releases](https://github.com/sandroleid/RedScan/releases)
+   (tag `windows-v…`), run it and confirm the UAC prompt. The installer is shown in English, or in German on a German Windows.
+2. The installer puts RedScan into `C:\Program Files\RedScan`, adds a Start menu entry
+   (desktop shortcut optional) and registers the app under "Installed apps" (uninstall from there).
+   A newer installer updates an existing installation. The app is self-contained –
+   .NET or the Windows App SDK do **not** need to be installed.
+3. **Windows SmartScreen** may show a warning (installer and app are not signed):
+   "More info" → "Run anyway".
 
-Portable ohne Installation: `RedScan-Windows.zip` aus demselben Release entpacken und `RedScan.exe` starten.
+Portable without installing: extract `RedScan-Windows.zip` from the same release and start `RedScan.exe`.
 
-Voraussetzung: Windows 10 (ab 1809) oder Windows 11, 64-Bit.
+Requirements: Windows 10 (1809 or later) or Windows 11, 64-bit.
 
-> Manche Abfragen (ICMP-Ping, NetBIOS) funktionieren am zuverlässigsten, wenn die App als Administrator läuft
-> und in der Windows-Firewall zugelassen ist. Für ein- und ausgehende Scans im eigenen Netz ist das meist nicht nötig.
+> Some probes (ICMP ping, NetBIOS) work most reliably when the app runs as administrator
+> and is allowed through the Windows Firewall. For scans of your own network this is usually not necessary.
 
-## Selbst bauen
+Command line: `RedScan.exe --lang en|de --theme light|dark` (only for this launch),
+`--autoscan [--target <CIDR>] [--dump <file.json>]`, `--view devices|history|settings`.
 
-Benötigt das **.NET 8 SDK** und – für die WinUI-App – **Visual Studio 2022** mit der Workload
-„.NET-Desktopentwicklung“ (die WinUI-Ressourcen-Tasks liegen in der VS-MSBuild-Installation).
+## Building from source
 
-Alle Befehle vom Projekt-Stammverzeichnis aus:
+Needs the **.NET 8 SDK** and – for the WinUI app – **Visual Studio 2022** with the
+".NET desktop development" workload (the WinUI resource tasks ship with the VS MSBuild installation).
+
+All commands from the repository root:
 
 ```powershell
-# Logik-Tests
+# Logic tests
 dotnet test windows/src/RedScan.Tests/RedScan.Tests.csproj -c Release
 
-# App bauen (mit VS-MSBuild, x64)
+# Build the app (VS MSBuild, x64)
 msbuild windows/src/RedScan.App/RedScan.App.csproj /t:Restore /p:Configuration=Release /p:Platform=x64
 msbuild windows/src/RedScan.App/RedScan.App.csproj /t:Publish /p:Configuration=Release /p:Platform=x64 ^
   /p:RuntimeIdentifier=win-x64 /p:SelfContained=true /p:WindowsAppSDKSelfContained=true /p:WindowsPackageType=None
 ```
 
-Installer (benötigt [Inno Setup](https://jrsoftware.org/isinfo.php) 6.3 oder neuer):
+Installer (requires [Inno Setup](https://jrsoftware.org/isinfo.php) 6.3 or later):
 
 ```powershell
-# PublishDir = Ausgabeordner von /t:Publish (enthält RedScan.exe); Version wird sonst aus der RedScan.exe gelesen
-ISCC.exe /DPublishDir=C:\pfad\zu\publish /DAppVersion=1.0.6 windows\installer\RedScan.iss
-# -> dist\RedScan-Setup-1.0.6.exe
+# PublishDir = output folder of /t:Publish (contains RedScan.exe); otherwise the version is read from RedScan.exe
+ISCC.exe /DPublishDir=C:\path\to\publish /DAppVersion=1.1.0 windows\installer\RedScan.iss
+# -> dist\RedScan-Setup-1.1.0.exe
 ```
 
-Die GitHub-Actions-Pipeline (`.github/workflows/windows.yml`) führt alles bei jedem Push aus, der
-`windows/` betrifft, testet den Installer (installieren, starten, Update, deinstallieren) und stellt
-`RedScan-Setup-<Version>.exe` als Artefakt bereit. Ein Tag `windows-v<Version>` (passend zu `<Version>`
-in `RedScan.App.csproj`) erstellt automatisch ein Release mit Installer und ZIP.
+The GitHub Actions pipeline (`.github/workflows/windows.yml`) runs all of this for every push that touches
+`windows/`, tests the app in both languages and the installer (install, launch, update, uninstall) and provides
+`RedScan-Setup-<version>.exe` as an artifact. A tag `windows-v<version>` (matching `<Version>`
+in `RedScan.App.csproj`) automatically creates a release with installer and ZIP.
 
-## Projektstruktur
+## Project structure
 
 ```
 src/
-  RedScan.Core/     Scan-Logik (plattformunabhängige C#-Bibliothek, auf Windows getestet)
-    Probes/         Ping, ARP (iphlpapi), Ports, Banner, mDNS, SSDP/UPnP, NetBIOS, Reverse-DNS
-    *.cs            IPv4, Modelle, Hersteller-DB, Klassifizierung, Wake-on-LAN, Verlauf, Scanner
-  RedScan.Tests/    xUnit-Tests (laufen in CI auf echtem Windows)
-  RedScan.App/      WinUI-3-Oberfläche im roten Design
+  RedScan.Core/     scan logic (platform-independent C# library, shared with Linux)
+    Probes/         ping, ARP (iphlpapi), ports, banners, mDNS, SSDP/UPnP, NetBIOS, reverse DNS
+    *.cs            IPv4, models, vendor database, classification, Wake-on-LAN, history, scanner
+    Localization.cs language and all texts (English/German)
+  RedScan.Tests/    xUnit tests (run in CI on real Windows)
+  RedScan.App/      WinUI 3 user interface in the red design
 installer/
-  RedScan.iss       Inno-Setup-Skript für RedScan-Setup-<Version>.exe
+  RedScan.iss       Inno Setup script for RedScan-Setup-<version>.exe
 ```
 
-## Rechtlicher Hinweis
+## Legal notice
 
-Scanne nur Netzwerke, die dir gehören oder für die du ausdrücklich eine Erlaubnis hast.
-Port-Scans fremder Netze können verboten sein und gegen Nutzungsbedingungen verstoßen.
+Only scan networks you own or have explicit permission to scan.
+Port scanning other people's networks may be illegal and may violate terms of use.
 
-## Lizenz
+## License
 
-[GNU General Public License v3.0](LICENSE).
-Die Hersteller-Datenbank (`../Resources/oui.txt`, wird in `RedScan.Core` eingebettet) wurde aus der
-[Wireshark](https://www.wireshark.org)-Datei `manuf` erzeugt (GPL-2.0-or-later, basierend auf den IEEE-Registern).
+[GNU General Public License v3.0](../LICENSE).
+The vendor database (`../Resources/oui.txt`, embedded into `RedScan.Core`) was generated from
+[Wireshark](https://www.wireshark.org)'s `manuf` file (GPL-2.0-or-later, based on the IEEE registries).

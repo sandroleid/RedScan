@@ -1,134 +1,134 @@
-# RedScan für Linux
+# RedScan for Linux
 
-**Netzwerk-Scanner für Linux (C#/.NET, GTK 4 / libadwaita) – im roten Design.**
-Gleicher Funktionsumfang und gleiches Aussehen wie die Windows- und macOS-Version. Die Scan-Logik
-(`windows/src/RedScan.Core`) teilt sich die Linux-Version mit Windows.
+**Network scanner for Linux (C#/.NET, GTK 4 / libadwaita) – in a red design.**
+Same features and same look as the Windows and macOS versions, in English (default) and German. The Linux version
+shares its scan logic (`windows/src/RedScan.Core`) with Windows.
 
-Gebaut und auf echtem Fedora und Arch Linux getestet über GitHub Actions (installieren, scannen, Screenshots, deinstallieren).
+Built and tested on real Fedora and Arch Linux by GitHub Actions (install, scan, screenshots, uninstall).
 
 ## Installation
 
-Alle Downloads unter [Releases](https://github.com/sandroleid/RedScan/releases) (Tag `linux-v…`).
+All downloads are on the [Releases](https://github.com/sandroleid/RedScan/releases) page (tag `linux-v…`).
 
 ### Fedora
 
-dnf lädt das Paket direkt von GitHub und installiert GTK 4, libadwaita und die übrigen Abhängigkeiten automatisch mit.
+dnf downloads the package straight from GitHub and installs GTK 4, libadwaita and the other dependencies automatically.
 
-**x86_64** (normale PCs und Laptops):
-
-```sh
-sudo dnf install https://github.com/sandroleid/RedScan/releases/download/linux-v1.0.0/redscan-1.0.0-1.fc45.x86_64.rpm
-```
-
-**aarch64 / ARM** (z. B. Fedora Asahi Remix auf Apple-Silicon-Macs, Raspberry Pi):
+**x86_64** (regular PCs and laptops):
 
 ```sh
-sudo dnf install https://github.com/sandroleid/RedScan/releases/download/linux-v1.0.0/redscan-1.0.0-1.fc45.aarch64.rpm
+sudo dnf install https://github.com/sandroleid/RedScan/releases/download/linux-v1.1.0/redscan-1.1.0-1.fc45.x86_64.rpm
 ```
 
-RedScan erscheint danach im GNOME-Startmenü (oder im Terminal: `redscan`).
-**Update:** den Befehl mit der URL der neuen Version ausführen. **Deinstallieren:** `sudo dnf remove redscan`.
+**aarch64 / ARM** (e.g. Fedora Asahi Remix on Apple Silicon Macs, Raspberry Pi):
 
-Welche Architektur du hast, zeigt `uname -m` (`x86_64` oder `aarch64`).
+```sh
+sudo dnf install https://github.com/sandroleid/RedScan/releases/download/linux-v1.1.0/redscan-1.1.0-1.fc45.aarch64.rpm
+```
+
+RedScan then shows up in the GNOME app grid (or run `redscan` in a terminal).
+**Update:** run the command with the URL of the new version. **Uninstall:** `sudo dnf remove redscan`.
+
+`uname -m` shows your architecture (`x86_64` or `aarch64`).
 
 ### Arch Linux (x86_64)
 
-pacman kann das Paket ebenfalls direkt von GitHub laden:
+pacman can also load the package straight from GitHub:
 
 ```sh
-sudo pacman -U https://github.com/sandroleid/RedScan/releases/download/linux-v1.0.0/redscan-bin-1.0.0-1-x86_64.pkg.tar.zst
+sudo pacman -U https://github.com/sandroleid/RedScan/releases/download/linux-v1.1.0/redscan-bin-1.1.0-1-x86_64.pkg.tar.zst
 ```
 
-oder aus dem AUR (sobald veröffentlicht): `yay -S redscan-bin` bzw. `paru -S redscan-bin`.
-**Deinstallieren:** `sudo pacman -R redscan-bin`.
+Once published on the AUR: `yay -S redscan-bin` or `paru -S redscan-bin`.
+**Uninstall:** `sudo pacman -R redscan-bin`.
 
-### Andere Distributionen (x86_64 und ARM)
+### Other distributions (x86_64 and ARM)
 
-Archiv herunterladen, entpacken und starten:
+Download the archive, extract it and run:
 
 ```sh
 # x86_64
-curl -LO https://github.com/sandroleid/RedScan/releases/download/linux-v1.0.0/RedScan-Linux-1.0.0-x86_64.tar.gz
-tar -xzf RedScan-Linux-1.0.0-x86_64.tar.gz
-./redscan-1.0.0-x86_64/usr/bin/redscan
+curl -LO https://github.com/sandroleid/RedScan/releases/download/linux-v1.1.0/RedScan-Linux-1.1.0-x86_64.tar.gz
+tar -xzf RedScan-Linux-1.1.0-x86_64.tar.gz
+./redscan-1.1.0-x86_64/usr/bin/redscan
 
 # aarch64 / ARM
-curl -LO https://github.com/sandroleid/RedScan/releases/download/linux-v1.0.0/RedScan-Linux-1.0.0-aarch64.tar.gz
-tar -xzf RedScan-Linux-1.0.0-aarch64.tar.gz
-./redscan-1.0.0-aarch64/usr/bin/redscan
+curl -LO https://github.com/sandroleid/RedScan/releases/download/linux-v1.1.0/RedScan-Linux-1.1.0-aarch64.tar.gz
+tar -xzf RedScan-Linux-1.1.0-aarch64.tar.gz
+./redscan-1.1.0-aarch64/usr/bin/redscan
 ```
 
-Benötigt GTK 4.12+, libadwaita 1.4+, ICU und OpenSSL aus der Distribution. .NET muss **nicht** installiert sein (self-contained).
+Needs GTK 4.12+, libadwaita 1.4+, ICU and OpenSSL from your distribution. .NET does **not** need to be installed (self-contained).
 
-Alle Dateien und Prüfsummen: [Release linux-v1.0.0](https://github.com/sandroleid/RedScan/releases/tag/linux-v1.0.0).
+All files and checksums: [release linux-v1.1.0](https://github.com/sandroleid/RedScan/releases/tag/linux-v1.1.0).
 
-### Hinweise
+### Notes
 
-- **Ping ohne root:** RedScan nutzt ICMP-Sockets ohne Root-Rechte. Fedora und Arch erlauben das standardmäßig
-  (`net.ipv4.ping_group_range`). Notfalls weicht .NET auf das `ping`-Programm aus.
-- **Firewall:** Fedora Workstation lässt die Antworten von mDNS, SSDP und NetBIOS durch. Bei einer eigenen,
-  strengen Firewall (z. B. unter Arch) eingehendes UDP 5353 (mDNS) und 1900 (SSDP) im eigenen Netz erlauben.
-- **ARP-Tabelle:** wird aus `/proc/net/arp` gelesen, die WLAN-SSID über NetworkManager (`nmcli`), sonst `iwgetid`/`iw`,
-  die echten DNS-Server über `resolvectl` (systemd-resolved).
+- **Ping without root:** RedScan uses ICMP sockets without root privileges. Fedora and Arch allow this by default
+  (`net.ipv4.ping_group_range`). If not, .NET falls back to the `ping` program.
+- **Firewall:** Fedora Workstation lets mDNS, SSDP and NetBIOS replies through. With your own strict firewall
+  (e.g. on Arch), allow incoming UDP 5353 (mDNS) and 1900 (SSDP) on your own network.
+- **ARP table:** read from `/proc/net/arp`, the Wi-Fi SSID via NetworkManager (`nmcli`), otherwise `iwgetid`/`iw`,
+  the real DNS servers via `resolvectl` (systemd-resolved).
 
-## Bedienung
+## Usage
 
-| Aktion | Linux |
+| Action | Linux |
 |---|---|
-| Netzwerk scannen | Strg+R / F5 oder Button „Netzwerk scannen“ |
-| Scan abbrechen | Strg+. oder Button „Scan abbrechen“ |
-| Geräte / Verlauf | Strg+1 / Strg+2 |
-| Export | Strg+E (JSON), Strg+Umschalt+E (CSV) oder Export-Button oben rechts |
-| Suchen | Strg+F |
-| Eigenes Ziel scannen | CIDR ins Feld „Ziel“ eintragen, z. B. `192.168.1.0/24` |
-| Hell/Dunkel | Umschalter „Darstellung“ unten in der Seitenleiste |
+| Scan network | Ctrl+R / F5 or "Scan network" button |
+| Cancel scan | Ctrl+. or "Cancel scan" button |
+| Devices / History / Settings | Ctrl+1 / Ctrl+2 / Ctrl+3 (Settings also Ctrl+,) |
+| Export | Ctrl+E (JSON), Ctrl+Shift+E (CSV) or the export button top right |
+| Search | Ctrl+F |
+| Scan a custom target | enter a CIDR in the "Target" field, e.g. `192.168.1.0/24` |
+| Language, light/dark | "Settings" tab (gear icon in the sidebar) |
 
-Gespeichert wird unter `~/.local/share/RedScan/`: `history.json` (Verlauf), `settings.json` (Darstellung),
-`startup.log` (Protokoll).
+Data lives in `~/.local/share/RedScan/`: `history.json` (history), `settings.json` (language and appearance),
+`startup.log` (log).
 
-Kommandozeile: `redscan --theme light|dark` (nur für diesen Start), `--autoscan [--target <CIDR>] [--dump <Datei.json>] [--quit]`,
-`--version`, `--verbose`.
+Command line: `redscan --lang en|de` and `--theme light|dark` (only for this launch),
+`--autoscan [--target <CIDR>] [--dump <file.json>] [--view devices|history|settings] [--quit]`, `--version`, `--verbose`.
 
-## Selbst bauen
+## Building from source
 
-Benötigt das **.NET 8 SDK** sowie GTK 4 und libadwaita (Fedora: `sudo dnf install gtk4 libadwaita`,
-Arch: `sudo pacman -S gtk4 libadwaita`). Vom Projekt-Stammverzeichnis aus:
+Needs the **.NET 8 SDK** plus GTK 4 and libadwaita (Fedora: `sudo dnf install gtk4 libadwaita`,
+Arch: `sudo pacman -S gtk4 libadwaita`). From the repository root:
 
 ```sh
-# Logik-Tests
+# Logic tests
 dotnet test windows/src/RedScan.Tests/RedScan.Tests.csproj -c Release
 
-# Starten
+# Run
 dotnet run --project linux/src/RedScan.Linux
 
-# Veröffentlichen (self-contained) und Dateibaum für Pakete erzeugen
+# Publish (self-contained) and create the file tree for packages
 dotnet publish linux/src/RedScan.Linux/RedScan.Linux.csproj -c Release -r linux-x64 --self-contained -o publish
 bash linux/packaging/stage.sh publish stage
 ```
 
-Die GitHub-Actions-Pipeline (`.github/workflows/linux.yml`) baut für x86_64 und aarch64 jeweils tar.gz und RPM,
-für x86_64 zusätzlich das Arch-Paket. Danach installiert sie die Pakete in Fedora- und Arch-Containern, startet die App
-unter Xvfb (dunkel, hell, Verlauf), scannt, macht Screenshots und deinstalliert wieder.
-Ein Tag `linux-v<Version>` (passend zu `<Version>` in `RedScan.Linux.csproj`) erstellt automatisch ein Release mit
-allen Paketen sowie `PKGBUILD` und `SRCINFO` für das AUR.
+The GitHub Actions pipeline (`.github/workflows/linux.yml`) builds tar.gz and RPM for x86_64 and aarch64,
+plus the Arch package for x86_64. It then installs the packages in Fedora and Arch containers, starts the app
+under Xvfb (dark, light, history, settings; English and German), scans, takes screenshots and uninstalls again.
+A tag `linux-v<version>` (matching `<Version>` in `RedScan.Linux.csproj`) automatically creates a release with
+all packages plus `PKGBUILD` and `SRCINFO` for the AUR.
 
-### AUR-Paket veröffentlichen
+### Publishing the AUR package
 
-Einmalig ein [AUR-Konto](https://aur.archlinux.org) mit SSH-Schlüssel anlegen, dann je Version:
+Create an [AUR account](https://aur.archlinux.org) with an SSH key once, then for every version:
 
 ```sh
 git clone ssh://aur@aur.archlinux.org/redscan-bin.git && cd redscan-bin
-# PKGBUILD und SRCINFO aus dem GitHub-Release herunterladen
+# download PKGBUILD and SRCINFO from the GitHub release
 cp ~/Downloads/PKGBUILD . && cp ~/Downloads/SRCINFO .SRCINFO
-git add PKGBUILD .SRCINFO && git commit -m "Update auf <Version>" && git push
+git add PKGBUILD .SRCINFO && git commit -m "Update to <version>" && git push
 ```
 
-## Projektstruktur
+## Project structure
 
 ```
-src/RedScan.Linux/   GTK-4/libadwaita-Oberfläche (GirCore): Fenster, Radar, Symbole, Farbschema
-packaging/           Desktop-Datei, AppStream-Metainfo, Icons, Startskript, stage.sh,
-  rpm/               RPM-Spec (Fedora)
-  arch/              PKGBUILD-Vorlage (Arch/AUR)
-ci/                  Skripte für die CI: RPM, Arch-Paket, Installations- und Starttest
+src/RedScan.Linux/   GTK 4/libadwaita user interface (GirCore): window, radar, icons, color scheme
+packaging/           desktop file, AppStream metainfo, icons, launcher script, stage.sh,
+  rpm/               RPM spec (Fedora)
+  arch/              PKGBUILD template (Arch/AUR)
+ci/                  CI scripts: RPM, Arch package, installation and start-up test
 ```

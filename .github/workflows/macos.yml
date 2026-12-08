@@ -184,8 +184,12 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: ${{ steps.ver.outputs.zip }}
-          name: RedScan-macOS ${{ steps.ver.outputs.version }}
+          name: RedScan for macOS ${{ steps.ver.outputs.version }}
           body: |
-            RedScan is now available in English (default) and German. New Settings tab (⌘,) for language and appearance.
+            Network scanner for macOS (Swift/SwiftUI, Apple Silicon, macOS 14+) – English (default) and German, Settings tab (⌘,) for language and appearance.
 
-            RedScan gibt es jetzt auf Englisch (Standard) und Deutsch. Neuer Einstellungen-Tab (⌘,) für Sprache und Darstellung.
+            **Install:** download `${{ steps.ver.outputs.zip }}`, unzip it and move `RedScan.app` to Applications.
+            The app is not notarized: on first launch right-click → Open, or run `xattr -dr com.apple.quarantine /Applications/RedScan.app`.
+            Allow access to the local network on the first scan.
+
+            Only scan networks you own or are allowed to scan.
