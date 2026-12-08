@@ -1,6 +1,3 @@
-using System.Text.Json;
-using System.Text.Json.Nodes;
-
 namespace RedScan.Core;
 
 /// <summary>Darstellung der App.</summary>
@@ -34,35 +31,8 @@ public static class ThemeSettings
         return null;
     }
 
-    public static AppTheme Load(string path)
-    {
-        try
-        {
-            if (!File.Exists(path)) return AppTheme.Dark;
-            var node = JsonNode.Parse(File.ReadAllText(path)) as JsonObject;
-            var value = node?["theme"] is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
-            return Parse(value) ?? AppTheme.Dark;
-        }
-        catch
-        {
-            return AppTheme.Dark;
-        }
-    }
+    public static AppTheme Load(string path) => Parse(SettingsFile.Read(path, "theme")) ?? AppTheme.Dark;
 
     /// <summary>Speichert das Theme; andere Einträge in settings.json bleiben erhalten.</summary>
-    public static void Save(string path, AppTheme theme)
-    {
-        JsonObject obj;
-        try
-        {
-            obj = File.Exists(path) && JsonNode.Parse(File.ReadAllText(path)) is JsonObject o ? o : new JsonObject();
-        }
-        catch
-        {
-            obj = new JsonObject();
-        }
-        obj["theme"] = ToKey(theme);
-        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
-        File.WriteAllText(path, obj.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
-    }
+    public static void Save(string path, AppTheme theme) => SettingsFile.Write(path, "theme", ToKey(theme));
 }

@@ -1,8 +1,10 @@
 [Desktop Entry]
 Type=Application
 Name=RedScan
-GenericName=Netzwerk-Scanner
-Comment=Geräte, Hersteller, Ports und Dienste im lokalen Netz finden
+GenericName=Network Scanner
+GenericName[de]=Netzwerk-Scanner
+Comment=Find devices, vendors, ports and services on your local network
+Comment[de]=Geräte, Hersteller, Ports und Dienste im lokalen Netz finden
 Exec=redscan
 Icon=io.github.sandroleid.RedScan
 Terminal=false

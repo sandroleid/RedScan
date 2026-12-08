@@ -26,6 +26,7 @@
             </StackPanel>
         </Grid>
 
-        <local:RootView Grid.Row="1" />
+        <!-- Inhalt wird im Code gesetzt und nach einem Sprachwechsel neu aufgebaut (Zustand bleibt im MainViewModel) -->
+        <Border x:Name="RootHost" Grid.Row="1" />
     </Grid>
 </Window>

@@ -54,7 +54,8 @@ virtuelles Netz, deshalb erscheinen nur Gateway und das eigene Gerät.</sub>
 - **Verlauf**: jeder Scan wird gespeichert, neue und verschwundene Geräte werden markiert, „zuerst/zuletzt gesehen“
 - **Wake-on-LAN**: Geräte per Magic Packet aufwecken – auch offline Geräte aus dem Verlauf
 - Suche, Detailansicht pro Gerät, **Export als JSON oder CSV**
-- **Hell/Dunkel-Modus**: Darstellung unten in der Seitenleiste umschalten (Standard: Dunkel), wirkt sofort und wird gespeichert
+- **Sprache**: Englisch (Standard) oder Deutsch – im Tab **Einstellungen** (Zahnrad) umschaltbar, wirkt sofort und wird gespeichert
+- **Hell/Dunkel-Modus**: ebenfalls in den Einstellungen (Standard: Dunkel), wirkt sofort und wird gespeichert
 
 ## Installation
 
@@ -122,18 +123,19 @@ Die Architektur zeigt `uname -m` (`x86_64` oder `aarch64`). Die Pakete bringen .
 |---|---|---|---|
 | Netzwerk scannen | ⌘R oder Button „Netzwerk scannen“ | Button „Netzwerk scannen“ | Strg+R oder Button |
 | Scan abbrechen | ⌘. | Button „Scan abbrechen“ | Strg+. oder Button |
-| Geräte / Verlauf | ⌘1 / ⌘2 | Buttons „Geräte“ / „Verlauf“ | Strg+1 / Strg+2 |
+| Geräte / Verlauf / Einstellungen | ⌘1 / ⌘2 / ⌘3 (Einstellungen auch ⌘,) | Tabs in der Seitenleiste (Zahnrad = Einstellungen) | Strg+1 / Strg+2 / Strg+3 (Einstellungen auch Strg+,) |
 | Export | ⌘E (JSON), Menü „Scan“ (CSV) | Export-Button oben rechts | Strg+E (JSON), Strg+Umschalt+E (CSV), Export-Button |
 | Eigenes Ziel scannen | CIDR ins Feld „Ziel“ eintragen, z. B. `192.168.1.0/24` | ebenso | ebenso |
-| Hell/Dunkel | Umschalter „Darstellung“ unten in der Seitenleiste | ebenso | ebenso |
+| Sprache, Hell/Dunkel | Tab „Einstellungen“ (Zahnrad) | ebenso | ebenso |
 
 Der Verlauf wird lokal gespeichert:
 macOS unter `~/Library/Application Support/RedScan/history.json`,
 Windows unter `%LOCALAPPDATA%\RedScan\history.json`,
 Linux unter `~/.local/share/RedScan/history.json`.
-Die gewählte Darstellung (Hell/Dunkel) merkt sich macOS in den App-Einstellungen (UserDefaults, Schlüssel `appearance`),
-Windows in `%LOCALAPPDATA%\RedScan\settings.json`, Linux in `~/.local/share/RedScan/settings.json`. Beim Start lässt sie sich mit `--theme light` bzw. `--theme dark`
-einmalig überschreiben.
+Sprache und Darstellung merkt sich macOS in den App-Einstellungen (UserDefaults, Schlüssel `language` und `appearance`),
+Windows in `%LOCALAPPDATA%\RedScan\settings.json`, Linux in `~/.local/share/RedScan/settings.json` (`{ "language": "en", "theme": "dark" }`).
+Ohne gespeicherte Wahl startet RedScan auf Englisch und dunkel. Beim Start lassen sich beide einmalig überschreiben:
+`--lang en|de` bzw. `--theme light|dark`.
 
 ## Selbst bauen
 
@@ -174,8 +176,8 @@ das Skript liegt in [`windows/installer/RedScan.iss`](windows/installer/RedScan.
 
 ```powershell
 # PublishDir = Ausgabeordner von /t:Publish (enthält RedScan.exe); Version wird sonst aus der RedScan.exe gelesen
-ISCC.exe /DPublishDir=C:\pfad\zu\publish /DAppVersion=1.0.6 windows\installer\RedScan.iss
-# -> dist\RedScan-Setup-1.0.6.exe
+ISCC.exe /DPublishDir=C:\pfad\zu\publish /DAppVersion=1.1.0 windows\installer\RedScan.iss
+# -> dist\RedScan-Setup-1.1.0.exe
 ```
 
 Die Windows-Version wird automatisch über GitHub Actions (`.github/workflows/windows.yml`) auf echtem Windows
@@ -203,6 +205,8 @@ cp Resources/oui.txt windows/src/RedScan.Core/Resources/oui.txt
 ```
 Sources/RedScan/            macOS-App (Swift/SwiftUI)
   RedScanApp.swift          App-Einstieg, Fenster, Navigation
+  Strings.swift             Sprache (Englisch/Deutsch) und Texte – gleiche Texte wie RedScan.Core/Localization.cs
+  SettingsView.swift        Einstellungen: Sprache, Darstellung, Über RedScan
   NetScanner.swift          Ablauf des Scans, Geräte-Updates, Export, Wake-on-LAN
   Net.swift                 Netzwerk-Erkennung, IPv4-/UDP-Hilfen, Hersteller-DB
   Probes.swift              Ping, ARP, Port-Scan, Banner, NetBIOS, mDNS, DNS, SSDP/UPnP, HTTP/TLS
@@ -216,6 +220,7 @@ build.sh                    Baut RedScan.app
 
 windows/                    Windows-App (C#/.NET, WinUI 3)
   src/RedScan.Core/         Scan-Logik (auch für Linux): Ping, ARP (iphlpapi bzw. /proc/net/arp), Ports, mDNS, SSDP, NetBIOS, Verlauf …
+                            Localization.cs: Sprache und alle Texte (Englisch/Deutsch) für Windows und Linux
   src/RedScan.Tests/        xUnit-Tests (laufen in CI auf echtem Windows)
   src/RedScan.App/          WinUI-Oberfläche im roten Design
   installer/RedScan.iss     Inno-Setup-Skript für RedScan-Setup-<Version>.exe

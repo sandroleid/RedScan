@@ -11,35 +11,35 @@ struct DetailView: View {
             VStack(alignment: .leading, spacing: 16) {
                 header
                 actions
-                section("Identität", "person.text.rectangle") {
+                section(Tx.identitySection, "person.text.rectangle") {
                     row("Name", device.displayName)
-                    row("Typ", device.kind.label)
-                    row("Modell", device.model.map(Classifier.prettyModel))
-                    row("Betriebssystem", device.osGuess)
-                    row("Hersteller", device.vendor)
-                    row("UPnP-Hersteller", device.upnp.compactMap(\.manufacturer).first)
-                    row("UPnP-Modell", device.upnp.compactMap { [$0.modelName, $0.modelNumber].compactMap { $0 }.joined(separator: " ").nilIfEmpty }.first)
-                    row("Seriennummer", device.upnp.compactMap(\.serialNumber).first, mono: true)
+                    row(Tx.type, device.kind.label)
+                    row(tr("Model", "Modell"), device.model.map(Classifier.prettyModel))
+                    row(tr("Operating system", "Betriebssystem"), device.osGuess)
+                    row(Tx.vendor, device.vendor)
+                    row(tr("UPnP vendor", "UPnP-Hersteller"), device.upnp.compactMap(\.manufacturer).first)
+                    row(tr("UPnP model", "UPnP-Modell"), device.upnp.compactMap { [$0.modelName, $0.modelNumber].compactMap { $0 }.joined(separator: " ").nilIfEmpty }.first)
+                    row(tr("Serial number", "Seriennummer"), device.upnp.compactMap(\.serialNumber).first, mono: true)
                 }
-                section("Netzwerk", "network") {
+                section(tr("Network", "Netzwerk"), "network") {
                     row("IPv4", device.ip, mono: true)
                     row("MAC", device.mac, mono: true)
-                    if device.randomizedMAC { row("MAC-Typ", "Privat / zufällig (lokal verwaltet)") }
+                    if device.randomizedMAC { row(tr("MAC type", "MAC-Typ"), tr("Private / random (locally administered)", "Privat / zufällig (lokal verwaltet)")) }
                     row("Hostname (DNS)", device.hostname, mono: true)
-                    row("mDNS-Name", device.mdnsName, mono: true)
-                    row("NetBIOS-Name", device.netbiosName, mono: true)
-                    row("Arbeitsgruppe", device.netbiosGroup, mono: true)
-                    row("Latenz", device.latencyMs.map { String(format: "%.1f ms", $0) })
+                    row(tr("mDNS name", "mDNS-Name"), device.mdnsName, mono: true)
+                    row(tr("NetBIOS name", "NetBIOS-Name"), device.netbiosName, mono: true)
+                    row(tr("Workgroup", "Arbeitsgruppe"), device.netbiosGroup, mono: true)
+                    row(tr("Latency", "Latenz"), device.latencyMs.map { $0.formatted(.number.precision(.fractionLength(1)).locale(Lang.locale)) + " ms" })
                     row("TTL", device.ttl.map(String.init))
-                    row("Erkannt per", device.discoveredBy.sorted().joined(separator: ", "))
-                    row("Zuerst gesehen", device.firstSeen.formatted(date: .omitted, time: .standard))
+                    row(tr("Detected via", "Erkannt per"), device.discoveredBy.sorted().map { $0 == "Local" ? tr("Local", "Lokal") : $0 }.joined(separator: ", "))
+                    row(tr("First seen", "Zuerst gesehen"), device.firstSeen.appFormatted(date: .omitted, time: .standard))
                 }
                 if let k = scanner.history.known(for: device) {
-                    section("Verlauf", "clock.arrow.circlepath") {
-                        row("Zuerst gesehen", k.firstSeen.formatted(date: .abbreviated, time: .shortened))
-                        row("Zuletzt gesehen", k.lastSeen.formatted(date: .abbreviated, time: .shortened))
-                        row("Gesehen", "\(k.seenCount)× bei Scans")
-                        if k.ips.count > 1 { row("Frühere IPs", k.ips.filter { $0 != device.ip }.joined(separator: ", "), mono: true) }
+                    section(Tx.history, "clock.arrow.circlepath") {
+                        row(tr("First seen", "Zuerst gesehen"), k.firstSeen.appFormatted(date: .abbreviated, time: .shortened))
+                        row(tr("Last seen", "Zuletzt gesehen"), k.lastSeen.appFormatted(date: .abbreviated, time: .shortened))
+                        row(tr("Seen", "Gesehen"), tr("in \(k.seenCount) scans", "\(k.seenCount)× bei Scans"))
+                        if k.ips.count > 1 { row(tr("Previous IPs", "Frühere IPs"), k.ips.filter { $0 != device.ip }.joined(separator: ", "), mono: true) }
                     }
                 }
                 portsSection
@@ -67,7 +67,7 @@ struct DetailView: View {
                 HStack(spacing: 5) {
                     Pill(text: device.kind.label, strong: true)
                     if device.isGateway { Pill(text: "Gateway") }
-                    if device.isSelf { Pill(text: "Dieser Mac") }
+                    if device.isSelf { Pill(text: DeviceKind.thisMac.label) }
                     if let os = device.osGuess { Pill(text: os) }
                 }
                 .padding(.top, 4)
@@ -88,27 +88,27 @@ struct DetailView: View {
                 scanner.deepScan(device.ip)
             } label: {
                 if scanner.busyDevices.contains(device.ip) {
-                    HStack(spacing: 6) { ProgressView().controlSize(.small).tint(.white); Text("Scanne …") }
+                    HStack(spacing: 6) { ProgressView().controlSize(.small).tint(.white); Text(tr("Scanning …", "Scanne …")) }
                 } else {
-                    Label(device.deepScanned ? "Erneut tief scannen" : "Tiefenscan", systemImage: "scope")
+                    Label(device.deepScanned ? tr("Deep scan again", "Erneut tief scannen") : Tx.deepScan, systemImage: "scope")
                 }
             }
             .buttonStyle(RedButtonStyle())
             .disabled(scanner.busyDevices.contains(device.ip))
-            .help("Scannt Ports 1–1024 plus bekannte Dienst-Ports")
+            .help(tr("Scans ports 1–1024 plus well-known service ports", "Scannt Ports 1–1024 plus bekannte Dienst-Ports"))
 
             if let web = webURL {
                 Button { NSWorkspace.shared.open(web) } label: { Image(systemName: "safari") }
-                    .buttonStyle(RedButtonStyle(prominent: false)).help("Weboberfläche öffnen")
+                    .buttonStyle(RedButtonStyle(prominent: false)).help(tr("Open web interface", "Weboberfläche öffnen"))
             }
             if let mac = device.mac, !device.isSelf {
                 Button { scanner.wake(mac: mac, name: device.displayName) } label: { Image(systemName: "power") }
-                    .buttonStyle(RedButtonStyle(prominent: false)).help("Wake-on-LAN: Magic Packet senden")
+                    .buttonStyle(RedButtonStyle(prominent: false)).help(tr("Wake-on-LAN: send magic packet", "Wake-on-LAN: Magic Packet senden"))
             }
             Button { copy(device.ip) } label: { Image(systemName: "doc.on.doc") }
-                .buttonStyle(RedButtonStyle(prominent: false)).help("IP kopieren")
+                .buttonStyle(RedButtonStyle(prominent: false)).help(tr("Copy IP", "IP kopieren"))
             Button { scanner.repingDevice(device.ip) } label: { Image(systemName: "waveform.path.ecg") }
-                .buttonStyle(RedButtonStyle(prominent: false)).help("Erneut pingen")
+                .buttonStyle(RedButtonStyle(prominent: false)).help(tr("Ping again", "Erneut pingen"))
         }
     }
 
@@ -121,11 +121,11 @@ struct DetailView: View {
     }
 
     private var portsSection: some View {
-        section(device.deepScanned ? "Offene Ports (Tiefenscan)" : "Offene Ports", "door.left.hand.open") {
+        section(device.deepScanned ? Tx.openPorts + tr(" (deep scan)", " (Tiefenscan)") : Tx.openPorts, "door.left.hand.open") {
             if !device.portsScanned {
-                Text("Noch nicht gescannt").font(.system(size: 12)).foregroundStyle(Theme.dim)
+                Text(tr("Not scanned yet", "Noch nicht gescannt")).font(.system(size: 12)).foregroundStyle(Theme.dim)
             } else if device.openPorts.isEmpty {
-                Text("Keine offenen TCP-Ports gefunden (Firewall aktiv oder Ports geschlossen).").font(.system(size: 12)).foregroundStyle(Theme.dim)
+                Text(tr("No open TCP ports found (firewall active or ports closed).", "Keine offenen TCP-Ports gefunden (Firewall aktiv oder Ports geschlossen).")).font(.system(size: 12)).foregroundStyle(Theme.dim)
             } else {
                 ForEach(device.openPorts) { p in
                     HStack(alignment: .top, spacing: 10) {
@@ -135,7 +135,7 @@ struct DetailView: View {
                             .frame(width: 52, height: 22)
                             .background(RoundedRectangle(cornerRadius: 6).fill(Theme.gradient))
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(p.service).font(.system(size: 12, weight: .semibold))
+                            Text(Ports.label(p.port)).font(.system(size: 12, weight: .semibold))
                             if let b = p.banner {
                                 Text(b).font(.system(size: 10.5, design: .monospaced)).foregroundStyle(Theme.dim).textSelection(.enabled).lineLimit(3)
                             }
@@ -158,11 +158,11 @@ struct DetailView: View {
                         Spacer()
                         if let s = h.status { Pill(text: "HTTP \(s)") }
                     }
-                    subrow("Titel", h.title)
+                    subrow(tr("Title", "Titel"), h.title)
                     subrow("Server", h.server)
                     subrow("Powered by", h.poweredBy)
-                    subrow("Zertifikat", h.certificate)
-                    subrow("Weiterleitung", h.finalURL)
+                    subrow(tr("Certificate", "Zertifikat"), h.certificate)
+                    subrow(tr("Redirect", "Weiterleitung"), h.finalURL)
                 }
                 .padding(10)
                 .background(RoundedRectangle(cornerRadius: 10).fill(Theme.insetSoft))
@@ -171,11 +171,11 @@ struct DetailView: View {
     }
 
     private var servicesSection: some View {
-        section("Bonjour-Dienste (\(device.services.count))", "bonjour") {
+        section(tr("Bonjour services", "Bonjour-Dienste") + " (\(device.services.count))", "bonjour") {
             ForEach(device.services) { s in
                 DisclosureGroup {
                     VStack(alignment: .leading, spacing: 3) {
-                        subrow("Typ", s.type)
+                        subrow(Tx.type, s.type)
                         subrow("Host", s.hostName)
                         subrow("Port", "\(s.port)")
                         ForEach(s.txt.keys.sorted(), id: \.self) { k in
@@ -199,8 +199,8 @@ struct DetailView: View {
             ForEach(device.upnp, id: \.location) { u in
                 VStack(alignment: .leading, spacing: 3) {
                     subrow("Name", u.friendlyName)
-                    subrow("Gerätetyp", u.deviceType?.replacingOccurrences(of: "urn:schemas-upnp-org:device:", with: ""))
-                    subrow("Beschreibung", u.modelDescription)
+                    subrow(tr("Device type", "Gerätetyp"), u.deviceType?.replacingOccurrences(of: "urn:schemas-upnp-org:device:", with: ""))
+                    subrow(tr("Description", "Beschreibung"), u.modelDescription)
                     subrow("Server", u.server)
                     subrow("Admin-URL", u.presentationURL)
                     subrow("XML", u.location)
@@ -234,7 +234,7 @@ struct DetailView: View {
                 Text(v).font(.system(size: 12, design: mono ? .monospaced : .default)).textSelection(.enabled)
                 Spacer(minLength: 0)
             }
-            .contextMenu { Button("Kopieren") { copy(v) } }
+            .contextMenu { Button(tr("Copy", "Kopieren")) { copy(v) } }
         }
     }
 

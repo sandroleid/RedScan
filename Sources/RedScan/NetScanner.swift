@@ -7,10 +7,14 @@ final class NetScanner: ObservableObject {
     @Published var devices: [String: Device] = [:]
     @Published var network: NetworkInfo?
     @Published var isScanning = false
-    @Published var phase = "Bereit"
+    /// Aktueller Schritt – als Funktion gespeichert, damit er nach einem Sprachwechsel neu übersetzt wird.
+    @Published private var phaseText: () -> String = { Tx.phaseReady }
+    var phase: String { phaseText() }
+    private func setPhase(_ text: @escaping () -> String) { phaseText = text }
     @Published var progress: Double = 0
     @Published var customTarget = ""
     @Published var publicIP: String?
+    @Published var publicIPFailed = false
     @Published var loadingPublicIP = false
     @Published var lastScan: Date?
     @Published var busyDevices: Set<String> = []
@@ -58,7 +62,7 @@ final class NetScanner: ObservableObject {
         var targets: [String] = []
         if let net = network ?? NetworkDetector.detect(), let b = WakeOnLAN.broadcast(of: net) { targets.append(b) }
         let ok = WakeOnLAN.wake(mac: mac, broadcasts: targets)
-        showToast(ok ? "Magic Packet an „\(name)“ gesendet (\(mac))" : "Ungültige MAC-Adresse: \(mac)")
+        showToast(ok ? Tx.magicPacketSent(name, mac) : Tx.invalidMAC(mac))
     }
 
     func showToast(_ text: String) {
@@ -95,7 +99,7 @@ final class NetScanner: ObservableObject {
         task?.cancel()
         bonjour.stop()
         isScanning = false
-        phase = "Abgebrochen"
+        setPhase { Tx.phaseCancelled }
     }
 
     func refreshNetwork() { network = NetworkDetector.detect(customCIDR: customTarget) }
@@ -103,7 +107,8 @@ final class NetScanner: ObservableObject {
     func fetchPublicIP() {
         loadingPublicIP = true
         Task {
-            publicIP = await Web.publicIP() ?? "nicht erreichbar"
+            publicIP = await Web.publicIP()
+            publicIPFailed = publicIP == nil
             loadingPublicIP = false
         }
     }
@@ -136,15 +141,15 @@ final class NetScanner: ObservableObject {
         defer { isScanning = false; lastScan = Date() }
         let started = Date()
         progress = 0
-        phase = "Netzwerk wird erkannt …"
+        setPhase { Tx.phaseDetecting }
         guard let net = await offMain({ [customTarget] in NetworkDetector.detect(customCIDR: customTarget) }) else {
-            phase = "Kein aktives Netzwerk gefunden"
+            setPhase { Tx.phaseNoNetwork }
             return
         }
         network = net
         devices = [:]
 
-        update(net.ip, source: "Lokal") { d in
+        update(net.ip, source: "Local") { d in
             d.isSelf = true; d.mac = net.mac; d.latencyMs = 0
         }
 
@@ -153,7 +158,8 @@ final class NetScanner: ObservableObject {
 
         // 1. Ping-Sweep (schneller ICMP-Sweep, Rückfall auf ping-Prozesse)
         let hosts = net.hosts.filter { $0 != net.ip }
-        phase = "Ping-Sweep über \(hosts.count.formatted()) Adressen …"
+        let hostCount = hosts.count
+        setPhase { Tx.phasePingSweep(hostCount) }
         let sweeper = ICMPSweeper()
         async let sweepOK = offMain { sweeper.run(hosts, rate: 2000, wait: 2.0) }
         var ticks = 0
@@ -171,12 +177,12 @@ final class NetScanner: ObservableObject {
         if Task.isCancelled { return }
 
         // 2. ARP-Tabelle – findet auch Geräte, die Ping blockieren
-        phase = "ARP-Tabelle wird ausgewertet …"
+        setPhase { Tx.phaseARP }
         await applyARP(net)
         progress = 0.38
 
         // 3. Namen & Dienste (parallel)
-        phase = "Bonjour, UPnP, NetBIOS & DNS werden abgefragt …"
+        setPhase { Tx.phaseNames }
         let ips = Array(devices.keys)
         async let ssdp = offMain { SSDP.discover(timeout: 3.5) }
         async let netbios = offMain { NetBIOS.query(ips, timeout: 2.0) }
@@ -208,7 +214,7 @@ final class NetScanner: ObservableObject {
         // UPnP-Beschreibungen laden
         let ssdpResponses = await ssdp
         var seenLocations = Set<String>()
-        phase = "UPnP-Gerätebeschreibungen werden geladen …"
+        setPhase { Tx.phaseUPnP }
         await withTaskGroup(of: (String, UPnPInfo).self) { group in
             for r in ssdpResponses where inScope(r.ip) || r.ip == net.ip {
                 guard let loc = r.headers["LOCATION"], seenLocations.insert(loc).inserted else { continue }
@@ -227,7 +233,7 @@ final class NetScanner: ObservableObject {
 
         // 4. Port-Scan
         let targets = sortedDevices.map(\.ip)
-        phase = "Port-Scan (\(Ports.common.count) Ports pro Gerät) …"
+        setPhase { Tx.phasePortScan(Ports.common.count) }
         var scanned = 0
         await withTaskGroup(of: (String, [Int]).self) { group in
             var it = targets.makeIterator()
@@ -249,13 +255,14 @@ final class NetScanner: ObservableObject {
         if Task.isCancelled { return }
 
         // 5. Banner & Web-Infos
-        phase = "Banner, Webseiten & Zertifikate werden gelesen …"
+        setPhase { Tx.phaseBanners }
         await enrich(targets)
         progress = 1
         scanDuration = Date().timeIntervalSince(started)
         history.record(devices: sortedDevices, network: net, duration: scanDuration)
         let newCount = history.newInLastScan.count
-        phase = "Fertig – \(devices.count) Geräte gefunden" + (newCount > 0 ? ", \(newCount) neu" : "")
+        let found = devices.count
+        setPhase { Tx.phaseDone(found, new: newCount) }
 
         // Debug: `--dump <pfad>` schreibt das Ergebnis als JSON (für Tests ohne UI)
         let args = CommandLine.arguments
@@ -382,7 +389,7 @@ final class NetScanner: ObservableObject {
         panel.nameFieldStringValue = "RedScan.csv"
         guard panel.runModal() == .OK, let url = panel.url else { return }
         func esc(_ s: String?) -> String { "\"\((s ?? "").replacingOccurrences(of: "\"", with: "\"\""))\"" }
-        var rows = ["IP;Name;Typ;MAC;Hersteller;Hostname;mDNS;NetBIOS;OS;Latenz ms;Offene Ports;Dienste"]
+        var rows = [Tx.csvHeader]
         for d in sortedDevices {
             rows.append([d.ip, d.displayName, d.kind.label, d.mac, d.vendor, d.hostname, d.mdnsName, d.netbiosName, d.osGuess,
                          d.latencyMs.map { String(format: "%.1f", $0) },

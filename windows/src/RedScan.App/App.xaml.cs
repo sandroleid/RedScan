@@ -29,6 +29,7 @@ public partial class App : Application
         try
         {
             ThemeService.Initialize(Environment.GetCommandLineArgs());
+            LanguageService.Initialize(Environment.GetCommandLineArgs());
             _window = new MainWindow();
             WindowHandle = WinRT.Interop.WindowNative.GetWindowHandle(_window);
             _window.Activate();
@@ -60,7 +61,7 @@ public partial class App : Application
         // Win32-Meldung, weil die XAML-Oberfläche in diesem Zustand evtl. nicht funktioniert
         MessageBoxW(IntPtr.Zero,
             $"{what}.\n\n{ex?.GetType().Name}: {ex?.Message}\n\nDetails stehen in:\n{LogPath}",
-            "RedScan – Fehler beim Start", 0x10);
+            "RedScan – Error / Fehler", 0x10);
     }
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]

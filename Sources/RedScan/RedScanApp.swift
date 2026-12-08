@@ -8,6 +8,7 @@ enum AppModel {
     static let scanner = NetScanner(history: history)
     static let nav = SelectionState()
     static let appearance = AppearanceStore()
+    static let language = LanguageStore()
 
     /// Wurzelansicht mit allen Umgebungsobjekten (für die Szene und ein ggf. selbst erzeugtes Fenster).
     static func rootView() -> some View {
@@ -16,14 +17,18 @@ enum AppModel {
             .environmentObject(history)
             .environmentObject(nav)
             .environmentObject(appearance)
+            .environmentObject(language)
     }
 }
 
 struct RootView: View {
     @EnvironmentObject var appearance: AppearanceStore
+    @EnvironmentObject var language: LanguageStore
 
     var body: some View {
         ContentView()
+            // Alle Texte werden beim Aufbau übersetzt: nach einem Sprachwechsel die Ansicht neu erzeugen
+            .id(language.language)
             .frame(minWidth: 1080, minHeight: 680)
             .preferredColorScheme(appearance.mode.colorScheme)
             .foregroundStyle(Theme.text)
@@ -37,6 +42,7 @@ struct RedScanApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     @ObservedObject private var scanner = AppModel.scanner
     @ObservedObject private var nav = AppModel.nav
+    @ObservedObject private var language = AppModel.language
 
     var body: some Scene {
         WindowGroup("RedScan", id: "main") {
@@ -46,15 +52,20 @@ struct RedScanApp: App {
         .defaultSize(width: 1400, height: 860)
         .commands {
             CommandGroup(replacing: .newItem) {}
+            // ⌘, öffnet wie in jeder Mac-App die Einstellungen
+            CommandGroup(replacing: .appSettings) {
+                Button(tr("Settings …", "Einstellungen …")) { nav.tab = .settings }.keyboardShortcut(",")
+            }
             CommandMenu("Scan") {
-                Button("Netzwerk scannen") { scanner.start() }.keyboardShortcut("r")
-                Button("Abbrechen") { scanner.cancel() }.keyboardShortcut(".")
+                Button(Tx.scanNetwork) { scanner.start() }.keyboardShortcut("r")
+                Button(tr("Cancel", "Abbrechen")) { scanner.cancel() }.keyboardShortcut(".")
                 Divider()
-                Button("Geräte") { nav.tab = .devices }.keyboardShortcut("1")
-                Button("Verlauf") { nav.tab = .history }.keyboardShortcut("2")
+                Button(Tx.devices) { nav.tab = .devices }.keyboardShortcut("1")
+                Button(Tx.history) { nav.tab = .history }.keyboardShortcut("2")
+                Button(Tx.settings) { nav.tab = .settings }.keyboardShortcut("3")
                 Divider()
-                Button("Als JSON exportieren …") { scanner.exportJSON() }.keyboardShortcut("e")
-                Button("Als CSV exportieren …") { scanner.exportCSV() }
+                Button(Tx.exportJSON) { scanner.exportJSON() }.keyboardShortcut("e")
+                Button(Tx.exportCSV) { scanner.exportCSV() }
             }
         }
     }
@@ -69,6 +80,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Für CI: wirksame Darstellung ausgeben und beenden (prüft Speicherung und --theme)
         if CommandLine.arguments.contains("--print-appearance") {
             print("appearance=\(Appearance.effectiveAtLaunch.rawValue) stored=\(UserDefaults.standard.string(forKey: Appearance.defaultsKey) ?? "-")")
+            exit(0)
+        }
+        // Für CI: wirksame Sprache ausgeben und beenden (prüft Standard Englisch, Speicherung und --lang)
+        if CommandLine.arguments.contains("--print-language") {
+            print("language=\(AppLanguage.effectiveAtLaunch.rawValue) stored=\(UserDefaults.standard.string(forKey: AppLanguage.defaultsKey) ?? "-")")
             exit(0)
         }
         NSApp.appearance = Appearance.effectiveAtLaunch.nsAppearance
@@ -89,7 +105,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Task { @MainActor in scanner.start() }
         }
         guard CICapture.enabled else { return }
-        print("Gestartet, Darstellung \(Appearance.effectiveAtLaunch.rawValue), Fenster: \(NSApp.windows.count)")
+        print("Gestartet, Darstellung \(Appearance.effectiveAtLaunch.rawValue), Sprache \(Lang.current.rawValue), Fenster: \(NSApp.windows.count)")
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 2_000_000_000)
             self.ensureWindow()
@@ -98,7 +114,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 try? await Task.sleep(nanoseconds: 500_000_000)
             }
             self.ensureWindow()
-            CICapture.run(scanner: scanner, selection: AppModel.nav, appearance: AppModel.appearance)
+            CICapture.run(scanner: scanner, selection: AppModel.nav, appearance: AppModel.appearance, language: AppModel.language)
         }
     }
 
@@ -147,6 +163,8 @@ struct ContentView: View {
                 }
             case .history:
                 HistoryView()
+            case .settings:
+                SettingsView()
             }
         }
         .background(Theme.bg)
@@ -174,7 +192,7 @@ struct ContentView: View {
 }
 
 /// Für CI: `--ci-capture` bereitet nach dem Scan das Fenster für Screenshots vor und meldet im Log,
-/// wann `screencapture -l <Fenster-ID>` ein Bild machen kann (oben, dann Seitenleiste ans Ende gescrollt).
+/// wann `screencapture -l <Fenster-ID>` ein Bild machen kann (Geräte mit Detailansicht, dann die Einstellungen).
 @MainActor
 enum CICapture {
     static var enabled: Bool { CommandLine.arguments.contains("--ci-capture") }
@@ -191,12 +209,23 @@ enum CICapture {
         NSApp.windows.first { $0.isVisible && $0.contentView != nil && !($0 is NSPanel) && $0.frame.width > 600 }
     }
 
-    static func run(scanner: NetScanner, selection: SelectionState, appearance: AppearanceStore) {
+    /// `--switch-language en|de`: vorher live umschalten (wie ein Klick in den Einstellungen, wird gespeichert).
+    static var switchLanguageTo: AppLanguage? {
+        let args = CommandLine.arguments
+        guard let i = args.firstIndex(of: "--switch-language"), i + 1 < args.count else { return nil }
+        return AppLanguage.parse(args[i + 1])
+    }
+
+    static func run(scanner: NetScanner, selection: SelectionState, appearance: AppearanceStore, language: LanguageStore) {
         guard enabled, !done else { return }
         done = true
         if let m = switchTo {
             appearance.select(m)
             print("Darstellung live umgeschaltet: \(m.rawValue)")
+        }
+        if let l = switchLanguageTo {
+            language.select(l)
+            print("Sprache live umgeschaltet: \(l.rawValue)")
         }
         // Detailansicht mit zeigen (Gateway bzw. erstes Gerät) und Fenster so groß wie möglich
         if selection.ip == nil {
@@ -214,13 +243,9 @@ enum CICapture {
             print("Fenster-ID \(win?.windowNumber ?? 0) Größe \(win.map { "\(Int($0.frame.width))x\(Int($0.frame.height))" } ?? "-") Darstellung \(win?.effectiveAppearance.name.rawValue ?? "-")")
             print("BEREIT-OBEN")
             try? await Task.sleep(nanoseconds: 6_000_000_000)
-            NotificationCenter.default.post(name: .redScanScrollSidebarToEnd, object: nil)
+            selection.tab = .settings
             try? await Task.sleep(nanoseconds: 2_000_000_000)
-            print("BEREIT-UNTEN")
+            print("BEREIT-EINSTELLUNGEN")
         }
     }
-}
-
-extension Notification.Name {
-    static let redScanScrollSidebarToEnd = Notification.Name("RedScanScrollSidebarToEnd")
 }

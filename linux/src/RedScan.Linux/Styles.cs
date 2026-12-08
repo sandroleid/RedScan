@@ -155,6 +155,8 @@ public static class Styles
                         font-size: 12px; font-weight: 600; box-shadow: none; min-height: 0; min-width: 0; }
         button.rs-seg:hover { background-color: {{hover}}; }
         button.rs-seg.rs-active { background-image: {{Gradient}}; color: #FFFFFF; }
+        .rs-langcode { font-size: 10px; font-weight: 700; opacity: 0.75; }
+        button.rs-nav.rs-nav-icon { padding: 8px 0; }
 
         flowbox.rs-tiles { background: none; }
         flowbox.rs-tiles > flowboxchild { padding: 0; margin: 0; background: none; border-radius: 16px; outline: none; }

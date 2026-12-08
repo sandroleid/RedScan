@@ -37,6 +37,29 @@ public static class ThemeService
     private static string Label(AppTheme t) => t == AppTheme.Light ? "hell" : "dunkel";
 }
 
+/// <summary>
+/// Sprache der Oberfläche. Start: --lang (nur für diesen Start) oder gespeicherter Wert, sonst Englisch.
+/// Ein Wechsel wird gespeichert und über <see cref="L.Changed"/> gemeldet (MainWindow baut die Ansicht neu auf).
+/// </summary>
+public static class LanguageService
+{
+    public static void Initialize(string[] args)
+    {
+        var fromArgs = LanguageSettings.FromArgs(args);
+        L.Set(fromArgs ?? LanguageSettings.Load(ThemeSettings.DefaultPath));
+        App.Log($"Sprache: {LanguageSettings.ToKey(L.Current)}" + (fromArgs != null ? " (Kommandozeile)" : ""));
+    }
+
+    public static void Set(AppLanguage language)
+    {
+        if (language == L.Current) return;
+        try { LanguageSettings.Save(ThemeSettings.DefaultPath, language); }
+        catch (Exception ex) { App.Log("Sprache konnte nicht gespeichert werden: " + ex.Message); }
+        App.Log("Sprache gewechselt: " + LanguageSettings.ToKey(language));
+        L.Set(language);
+    }
+}
+
 /// <summary>Farb-Tokens für Code (Titelleiste, x:Bind-Funktionen). XAML nutzt die ThemeResources aus App.xaml.</summary>
 public static class Palette
 {

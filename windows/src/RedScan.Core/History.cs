@@ -19,8 +19,8 @@ public class KnownDevice
     public int SeenCount { get; set; }
 
     [JsonIgnore] public string SubText => string.Join(" · ", new[] { Kind.Label(), Vendor }.Where(x => !string.IsNullOrEmpty(x)));
-    [JsonIgnore] public string StatusText => $"zuletzt {LastSeen:dd.MM.yyyy HH:mm} · {SeenCount}× gesehen";
-    [JsonIgnore] public string MacDisplay => Mac ?? "keine MAC";
+    [JsonIgnore] public string StatusText => Tx.KnownStatus(LastSeen, SeenCount);
+    [JsonIgnore] public string MacDisplay => Mac ?? Tx.NoMac;
     [JsonIgnore] public bool HasMac => !string.IsNullOrEmpty(Mac);
 }
 
@@ -35,16 +35,16 @@ public class ScanRecord
     public List<string> NewKeys { get; set; } = new();
     public List<string> GoneKeys { get; set; } = new();
 
-    [JsonIgnore] public string Title => Date.ToString("dd.MM.yyyy HH:mm");
-    [JsonIgnore] public string Sub => string.Join(" · ", new[] { Ssid, Network, DeviceKeys.Count + " Geräte", Duration is { } d ? $"{d:F0} s" : null }
+    [JsonIgnore] public string Title => L.Date(Date);
+    [JsonIgnore] public string Sub => string.Join(" · ", new[] { Ssid, Network, Tx.DeviceCount(DeviceKeys.Count), Duration is { } d ? $"{d:F0} s" : null }
         .Where(x => !string.IsNullOrEmpty(x)));
     [JsonIgnore] public string ChangesText
     {
         get
         {
             var parts = new List<string>();
-            if (NewKeys.Count > 0) parts.Add($"+{NewKeys.Count} neu");
-            if (GoneKeys.Count > 0) parts.Add($"−{GoneKeys.Count} weg");
+            if (NewKeys.Count > 0) parts.Add(Tx.NewCount(NewKeys.Count));
+            if (GoneKeys.Count > 0) parts.Add(Tx.GoneCount(GoneKeys.Count));
             return string.Join("   ", parts);
         }
     }

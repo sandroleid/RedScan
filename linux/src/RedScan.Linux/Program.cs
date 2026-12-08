@@ -5,7 +5,7 @@ namespace RedScan.Linux;
 public static class Program
 {
     public const string AppId = "io.github.sandroleid.RedScan";
-    public const string WindowTitle = "RedScan – Netzwerk-Scanner";
+    public static string WindowTitle => Tx.WindowTitle;
 
     public static string[] Args { get; private set; } = Array.Empty<string>();
 
@@ -26,6 +26,7 @@ public static class Program
         Adw.Module.Initialize();
 
         ThemeService.Initialize(args);
+        LanguageService.Initialize(args);
 
         // NonUnique: mehrere Fenster/Starts erlaubt (wie unter Windows), kein D-Bus nötig
         var app = Adw.Application.New(AppId, Gio.ApplicationFlags.NonUnique);
@@ -34,7 +35,7 @@ public static class Program
         {
             Gtk.Window.SetDefaultIconName(AppId);
             Styles.Install();
-            Log.Write("Darstellung: " + (ThemeService.IsLight ? "hell" : "dunkel"));
+            Log.Write("Darstellung: " + (ThemeService.IsLight ? "hell" : "dunkel") + ", Sprache: " + LanguageSettings.ToKey(L.Current));
         };
         app.OnActivate += (_, _) =>
         {
@@ -82,6 +83,27 @@ public static class Log
             catch { }
         }
         if (Program.Args.Contains("--verbose")) Console.Error.WriteLine(line);
+    }
+}
+
+/// <summary>Sprache der Oberfläche: --lang (nur für diesen Start) oder gespeicherter Wert, sonst Englisch.</summary>
+public static class LanguageService
+{
+    public static void Initialize(string[] args)
+    {
+        var fromArgs = LanguageSettings.FromArgs(args);
+        L.Set(fromArgs ?? LanguageSettings.Load(ThemeSettings.DefaultPath));
+        Log.Write($"Sprache: {LanguageSettings.ToKey(L.Current)}" + (fromArgs != null ? " (Kommandozeile)" : ""));
+    }
+
+    /// <summary>Speichert die Wahl und meldet sie über <see cref="L.Changed"/> (MainWindow baut die Oberfläche neu auf).</summary>
+    public static void Set(AppLanguage language)
+    {
+        if (language == L.Current) return;
+        try { LanguageSettings.Save(ThemeSettings.DefaultPath, language); }
+        catch (Exception ex) { Log.Write("Sprache konnte nicht gespeichert werden: " + ex.Message); }
+        Log.Write("Sprache gewechselt: " + LanguageSettings.ToKey(language));
+        L.Set(language);
     }
 }
 

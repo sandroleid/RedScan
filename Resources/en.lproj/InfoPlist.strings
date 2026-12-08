@@ -1,0 +1,2 @@
+/* Systemabfrage „Lokales Netzwerk“ (Englisch) */
+"NSLocalNetworkUsageDescription" = "RedScan scans your local network to find devices, open ports and services.";

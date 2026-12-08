@@ -1,7 +1,16 @@
 import SwiftUI
 
 final class HistoryUIState: ObservableObject {
-    enum Filter: String, CaseIterable { case all = "Alle", online = "Online", offline = "Offline" }
+    enum Filter: String, CaseIterable {
+        case all, online, offline
+        var label: String {
+            switch self {
+            case .all: return tr("All", "Alle")
+            case .online: return "Online"
+            case .offline: return "Offline"
+            }
+        }
+    }
     @Published var filter: Filter = .all
     @Published var search = ""
     @Published var expanded: UUID?
@@ -46,25 +55,25 @@ struct HistoryView: View {
             timeline.frame(width: 330)
         }
         .background(Theme.bg)
-        .alert("Gesamten Verlauf löschen?", isPresented: $ui.confirmClear) {
-            Button("Löschen", role: .destructive) { history.clear() }
-            Button("Abbrechen", role: .cancel) {}
+        .alert(tr("Clear the entire history?", "Gesamten Verlauf löschen?"), isPresented: $ui.confirmClear) {
+            Button(tr("Clear", "Löschen"), role: .destructive) { history.clear() }
+            Button(tr("Cancel", "Abbrechen"), role: .cancel) {}
         } message: {
-            Text("Alle bekannten Geräte und gespeicherten Scans werden entfernt.")
+            Text(tr("All known devices and saved scans will be removed.", "Alle bekannten Geräte und gespeicherten Scans werden entfernt."))
         }
     }
 
     private var toolbar: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Verlauf").font(.system(size: 24, weight: .heavy, design: .rounded))
-                Text("\(history.known.count) bekannte Geräte · \(history.scans.count) Scans")
+                Text(Tx.history).font(.system(size: 24, weight: .heavy, design: .rounded))
+                Text(Tx.historyCount(history.known.count, history.scans.count))
                     .font(.system(size: 11)).foregroundStyle(Theme.dim)
             }
             Spacer()
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").foregroundStyle(Theme.dim)
-                TextField("Suchen …", text: $ui.search).textFieldStyle(.plain)
+                TextField(tr("Search …", "Suchen …"), text: $ui.search).textFieldStyle(.plain)
             }
             .padding(.horizontal, 10).padding(.vertical, 7)
             .frame(width: 200)
@@ -72,12 +81,12 @@ struct HistoryView: View {
             .overlay(RoundedRectangle(cornerRadius: 9).stroke(Theme.stroke))
 
             Picker("", selection: $ui.filter) {
-                ForEach(HistoryUIState.Filter.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                ForEach(HistoryUIState.Filter.allCases, id: \.self) { Text($0.label).tag($0) }
             }
             .pickerStyle(.segmented).labelsHidden().frame(width: 200)
 
             Button { ui.confirmClear = true } label: { Image(systemName: "trash") }
-                .buttonStyle(.plain).foregroundStyle(Theme.dim).help("Verlauf löschen")
+                .buttonStyle(.plain).foregroundStyle(Theme.dim).help(tr("Clear history", "Verlauf löschen"))
                 .disabled(history.known.isEmpty)
         }
         .padding(.horizontal, 20).padding(.top, 26).padding(.bottom, 12)
@@ -87,8 +96,9 @@ struct HistoryView: View {
         VStack(spacing: 14) {
             Spacer()
             Image(systemName: "clock.arrow.circlepath").font(.system(size: 46, weight: .semibold)).foregroundStyle(Theme.gradient)
-            Text("Noch kein Verlauf").font(.system(size: 18, weight: .bold, design: .rounded))
-            Text("Nach jedem abgeschlossenen Scan werden die Geräte hier gespeichert.\nSo siehst du, wer neu dazugekommen oder verschwunden ist.")
+            Text(tr("No history yet", "Noch kein Verlauf")).font(.system(size: 18, weight: .bold, design: .rounded))
+            Text(tr("After every completed scan the devices are saved here,\nso you can see who is new and who has disappeared.",
+                    "Nach jedem abgeschlossenen Scan werden die Geräte hier gespeichert.\nSo siehst du, wer neu dazugekommen oder verschwunden ist."))
                 .multilineTextAlignment(.center).font(.system(size: 12)).foregroundStyle(Theme.dim)
             Spacer()
         }
@@ -115,7 +125,7 @@ struct HistoryView: View {
         let open = ui.expanded == s.id
         return VStack(alignment: .leading, spacing: 7) {
             HStack {
-                Text(s.date.formatted(date: .abbreviated, time: .shortened)).font(.system(size: 12.5, weight: .semibold))
+                Text(s.date.appFormatted(date: .abbreviated, time: .shortened)).font(.system(size: 12.5, weight: .semibold))
                 Spacer()
                 Text("\(s.deviceKeys.count)").font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(Theme.redBright)
                 Image(systemName: "desktopcomputer").font(.system(size: 10)).foregroundStyle(Theme.dim)
@@ -124,8 +134,8 @@ struct HistoryView: View {
                 .font(.system(size: 10.5, design: .monospaced)).foregroundStyle(Theme.faint)
             if !s.newKeys.isEmpty || !s.goneKeys.isEmpty {
                 HStack(spacing: 5) {
-                    if !s.newKeys.isEmpty { Pill(text: "+\(s.newKeys.count) neu", icon: "plus", strong: true) }
-                    if !s.goneKeys.isEmpty { Pill(text: "−\(s.goneKeys.count) weg", icon: "minus") }
+                    if !s.newKeys.isEmpty { Pill(text: Tx.newCount(s.newKeys.count), icon: "plus", strong: true) }
+                    if !s.goneKeys.isEmpty { Pill(text: Tx.goneCount(s.goneKeys.count), icon: "minus") }
                     Spacer()
                     Image(systemName: open ? "chevron.up" : "chevron.down").font(.system(size: 10)).foregroundStyle(Theme.dim)
                 }
@@ -176,7 +186,7 @@ struct KnownRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(device.name).font(.system(size: 13, weight: .semibold)).lineLimit(1)
-                    if isNew { Pill(text: "NEU", strong: true) }
+                    if isNew { Pill(text: Tx.new, strong: true) }
                 }
                 Text([device.kind.label, device.vendor].compactMap { $0 }.joined(separator: " · "))
                     .font(.system(size: 10.5)).foregroundStyle(Theme.dim).lineLimit(1)
@@ -184,23 +194,24 @@ struct KnownRow: View {
             .frame(width: 240, alignment: .leading)
             VStack(alignment: .leading, spacing: 2) {
                 Text(device.lastIP).font(.system(size: 12, design: .monospaced)).foregroundStyle(Theme.redBright)
-                Text(device.mac ?? "keine MAC").font(.system(size: 10.5, design: .monospaced)).foregroundStyle(Theme.faint)
+                Text(device.mac ?? Tx.noMAC).font(.system(size: 10.5, design: .monospaced)).foregroundStyle(Theme.faint)
             }
             .frame(width: 140, alignment: .leading)
             VStack(alignment: .leading, spacing: 2) {
-                Text(online ? "Online" : "Zuletzt \(device.lastSeen.formatted(.relative(presentation: .named)))")
+                Text(online ? "Online" : tr("Last seen ", "Zuletzt ") + device.lastSeen.appRelative)
                     .font(.system(size: 11, weight: online ? .semibold : .regular))
                     .foregroundStyle(online ? Color.green : Theme.dim)
-                Text("Zuerst \(device.firstSeen.formatted(date: .abbreviated, time: .omitted)) · \(device.seenCount)× gesehen")
+                Text(tr("First \(device.firstSeen.appFormatted(date: .abbreviated, time: .omitted)) · seen \(device.seenCount)×",
+                        "Zuerst \(device.firstSeen.appFormatted(date: .abbreviated, time: .omitted)) · \(device.seenCount)× gesehen"))
                     .font(.system(size: 10)).foregroundStyle(Theme.faint)
             }
             Spacer(minLength: 0)
             if let mac = device.mac {
                 Button { scanner.wake(mac: mac, name: device.name) } label: {
-                    Label("Aufwecken", systemImage: "power")
+                    Label(Tx.wake, systemImage: "power")
                 }
                 .buttonStyle(RedButtonStyle(prominent: !online))
-                .help("Wake-on-LAN: Magic Packet an \(mac) senden")
+                .help(tr("Wake-on-LAN: send magic packet to \(mac)", "Wake-on-LAN: Magic Packet an \(mac) senden"))
             }
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
@@ -208,9 +219,9 @@ struct KnownRow: View {
         .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).stroke(isNew ? Theme.red : Theme.stroke))
         .contextMenu {
             if let mac = device.mac {
-                Button("MAC kopieren") { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(mac, forType: .string) }
+                Button(tr("Copy MAC", "MAC kopieren")) { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(mac, forType: .string) }
             }
-            Button("Aus Verlauf entfernen", role: .destructive) { history.remove(device.key) }
+            Button(tr("Remove from history", "Aus Verlauf entfernen"), role: .destructive) { history.remove(device.key) }
         }
     }
 }

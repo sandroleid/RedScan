@@ -72,18 +72,18 @@ enum ARP {
 
 enum Ports {
     static let names: [Int: String] = [
-        20: "FTP-Daten", 21: "FTP", 22: "SSH", 23: "Telnet", 25: "SMTP", 53: "DNS", 80: "HTTP", 81: "HTTP-Alt",
+        20: "FTP data", 21: "FTP", 22: "SSH", 23: "Telnet", 25: "SMTP", 53: "DNS", 80: "HTTP", 81: "HTTP-Alt",
         88: "Kerberos", 110: "POP3", 111: "RPC", 135: "MS-RPC", 139: "NetBIOS-Session", 143: "IMAP", 389: "LDAP",
-        443: "HTTPS", 445: "SMB (Dateifreigabe)", 465: "SMTPS", 515: "LPD (Drucker)", 548: "AFP (Apple-Freigabe)",
-        554: "RTSP (Kamera/Stream)", 587: "SMTP-Submission", 631: "IPP (Drucker)", 853: "DNS-over-TLS", 993: "IMAPS",
+        443: "HTTPS", 445: "SMB (file sharing)", 465: "SMTPS", 515: "LPD (printer)", 548: "AFP (Apple file sharing)",
+        554: "RTSP (camera/stream)", 587: "SMTP-Submission", 631: "IPP (printer)", 853: "DNS-over-TLS", 993: "IMAPS",
         995: "POP3S", 1080: "SOCKS-Proxy", 1400: "Sonos", 1433: "MS-SQL", 1521: "Oracle DB", 1723: "PPTP-VPN",
-        1883: "MQTT (IoT)", 2049: "NFS", 2375: "Docker-API", 3000: "Web-App", 3306: "MySQL", 3389: "RDP (Remotedesktop)",
+        1883: "MQTT (IoT)", 2049: "NFS", 2375: "Docker-API", 3000: "Web-App", 3306: "MySQL", 3389: "RDP (Remote Desktop)",
         3689: "DAAP (iTunes)", 4070: "Spotify Connect", 5000: "UPnP / Web", 5001: "Synology DSM", 5060: "SIP (VoIP)",
         5222: "XMPP", 5357: "WSD (Windows)", 5432: "PostgreSQL", 5555: "ADB (Android Debug)", 5900: "VNC",
         6379: "Redis", 6443: "Kubernetes", 6668: "Tuya (Smart Home)", 7000: "AirPlay", 7100: "AirPlay-Screen",
         8000: "HTTP-Alt", 8008: "Chromecast", 8009: "Chromecast", 8060: "Roku", 8080: "HTTP-Proxy", 8081: "HTTP-Alt",
         8123: "Home Assistant", 8291: "MikroTik Winbox", 8443: "HTTPS-Alt", 8888: "HTTP-Alt", 9000: "Web-Admin",
-        9090: "Web-Admin", 9100: "JetDirect (Drucker)", 9200: "Elasticsearch", 10000: "Webmin", 32400: "Plex",
+        9090: "Web-Admin", 9100: "JetDirect (printer)", 9200: "Elasticsearch", 10000: "Webmin", 32400: "Plex",
         49000: "FRITZ!Box TR-064", 49152: "UPnP", 62078: "iPhone/iPad-Sync",
     ]
 
@@ -94,7 +94,13 @@ enum Ports {
     static let httpsPorts: Set<Int> = [443, 5001, 4443, 7443, 8443, 9443]
     static let bannerPorts: Set<Int> = [21, 22, 23, 25, 110, 143, 587, 3306, 5900, 6379]
 
-    static func label(_ p: Int) -> String { names[p] ?? "Unbekannt" }
+    /// Deutsche Bezeichnungen, wo sie vom Englischen abweichen.
+    static let germanNames: [Int: String] = [20: "FTP-Daten", 445: "SMB (Dateifreigabe)", 515: "LPD (Drucker)", 548: "AFP (Apple-Freigabe)", 554: "RTSP (Kamera/Stream)", 631: "IPP (Drucker)", 3389: "RDP (Remotedesktop)", 9100: "JetDirect (Drucker)"]
+
+    static func label(_ p: Int) -> String {
+        if Lang.isGerman, let de = germanNames[p] { return de }
+        return names[p] ?? tr("Unknown", "Unbekannt")
+    }
 
     /// Paralleler TCP-Connect-Scan: alle Sockets eines Blocks gleichzeitig, ein gemeinsames poll().
     static func scan(ip: String, ports: [Int], timeoutMs: Int = 800) -> [Int] {

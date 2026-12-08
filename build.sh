@@ -29,6 +29,8 @@ cp .build/release/RedScan "$APP/Contents/MacOS/RedScan"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp Resources/oui.txt "$APP/Contents/Resources/oui.txt"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+# Systemtexte (z. B. Abfrage „Lokales Netzwerk“) auf Englisch und Deutsch
+cp -R Resources/en.lproj Resources/de.lproj "$APP/Contents/Resources/"
 
 echo "▶ Signiere (ad-hoc) …"
 codesign --force --sign - "$APP"

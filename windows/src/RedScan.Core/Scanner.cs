@@ -12,7 +12,9 @@ public sealed class Scanner
 
     public NetworkInfo? Network { get; private set; }
     public bool IsScanning { get; private set; }
-    public string Phase { get; private set; } = "Bereit";
+    private Func<string> _phase = () => Tx.PhaseReady;
+    /// <summary>Aktueller Schritt – bei jedem Abruf in der aktuellen Sprache.</summary>
+    public string Phase => _phase();
     public double Progress { get; private set; }
     public string? CustomTarget { get; set; }
     public bool ArpBlocked { get; private set; }
@@ -38,7 +40,7 @@ public sealed class Scanner
     public NetworkInfo? RefreshNetwork() { Network = NetworkDetector.Detect(CustomTarget); return Network; }
 
     private void Raise() => Changed?.Invoke();
-    private void SetPhase(string p) { Phase = p; Raise(); }
+    private void SetPhase(Func<string> p) { _phase = p; Raise(); }
     private void SetProgress(double p) { Progress = p; Raise(); }
 
     private Device Update(string ip, string? source, Action<Device> change)
@@ -84,9 +86,9 @@ public sealed class Scanner
         try
         {
             SetProgress(0);
-            SetPhase("Netzwerk wird erkannt …");
+            SetPhase(() => Tx.PhaseDetecting);
             var net = await Task.Run(() => NetworkDetector.Detect(CustomTarget), ct).ConfigureAwait(false);
-            if (net is null) { SetPhase("Kein aktives Netzwerk gefunden"); return; }
+            if (net is null) { SetPhase(() => Tx.PhaseNoNetwork); return; }
             Network = net;
             lock (_lock) _devices.Clear();
             Raise();
@@ -98,7 +100,7 @@ public sealed class Scanner
 
             // 1. Ping-Sweep
             var hosts = net.Hosts.Where(h => h != net.Ip).ToList();
-            SetPhase($"Ping-Sweep über {hosts.Count:N0} Adressen …");
+            { int n = hosts.Count; SetPhase(() => Tx.PhasePingSweep(n)); }
             int ticks = 0;
             await PingSweep.RunAsync(hosts,
                 onReply: r => Update(r.Ip, "Ping", d =>
@@ -116,12 +118,12 @@ public sealed class Scanner
             if (ct.IsCancellationRequested) return;
 
             // 2. ARP-Tabelle
-            SetPhase("ARP-Tabelle wird ausgewertet …");
+            SetPhase(() => Tx.PhaseArp);
             ApplyArp(net);
             SetProgress(0.38);
 
             // 3. Namen & Dienste
-            SetPhase("Bonjour, UPnP, NetBIOS & DNS werden abgefragt …");
+            SetPhase(() => Tx.PhaseNames);
             List<string> ips;
             lock (_lock) ips = _devices.Keys.ToList();
 
@@ -156,7 +158,7 @@ public sealed class Scanner
             SetProgress(0.5);
 
             // UPnP-Beschreibungen
-            SetPhase("UPnP-Gerätebeschreibungen werden geladen …");
+            SetPhase(() => Tx.PhaseUpnp);
             var seen = new HashSet<string>();
             var describeTasks = new List<Task>();
             foreach (var resp in ssdpTask.Result)
@@ -178,7 +180,7 @@ public sealed class Scanner
 
             // 4. Port-Scan
             List<string> targets = SortedDevices.Select(d => d.Ip).ToList();
-            SetPhase($"Port-Scan ({Ports.Common.Count} Ports pro Gerät) …");
+            { int n = Ports.Common.Count; SetPhase(() => Tx.PhasePortScan(n)); }
             int scanned = 0;
             using (var gate = new SemaphoreSlim(16))
             {
@@ -206,12 +208,12 @@ public sealed class Scanner
             if (ct.IsCancellationRequested) return;
 
             // 5. Banner & Web
-            SetPhase("Banner, Webseiten & Zertifikate werden gelesen …");
+            SetPhase(() => Tx.PhaseBanners);
             await EnrichAsync(targets, ct).ConfigureAwait(false);
             SetProgress(1);
 
             LastDurationSeconds = (DateTime.UtcNow - started).TotalSeconds;
-            SetPhase($"Fertig – {DeviceCount} Geräte gefunden");
+            { int n = DeviceCount; SetPhase(() => Tx.PhaseDone(n)); }
         }
         finally
         {

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Im Fedora- bzw. Arch-Container: Paket installieren, App unter Xvfb starten (dunkel, hell, Verlauf),
+# Im Fedora- bzw. Arch-Container: Paket installieren, App unter Xvfb starten (dunkel, hell, Verlauf, Einstellungen; Englisch/Deutsch),
 # scannen, Screenshots machen, deinstallieren.   smoke.sh fedora|arch <Paketdatei> <Ausgabe>
 set -euo pipefail
 distro=$1; pkg=$(readlink -f "$2"); out=$(readlink -f "$3")
@@ -54,12 +54,24 @@ run() {  # run <Name> <Argumente …>
   wait $pid 2>/dev/null || true
 }
 
+# Standardsprache Englisch; --lang de gilt nur für diesen Start
 run dark --theme dark
-run light --theme light
+run light --theme light --lang de
 run history --theme dark --view history
+run settings --theme dark --view settings
+run settings-de --theme light --view settings --lang de
 
-# Gespeicherte Darstellung: --theme light wird NICHT gespeichert → ohne Argument wieder dunkel (Standard)
-grep -q '"theme"' "$HOME/.local/share/RedScan/settings.json" 2>/dev/null && echo "settings.json: $(cat "$HOME/.local/share/RedScan/settings.json")" || echo "settings.json: (keine)"
+grep -q "Sprache: en$" "$log" || { echo "::error::Standardsprache ist nicht Englisch"; exit 1; }
+grep -q "Sprache: de (Kommandozeile)" "$log" || { echo "::error::--lang de wurde nicht übernommen"; exit 1; }
+
+# --theme und --lang werden NICHT gespeichert
+settings="$HOME/.local/share/RedScan/settings.json"
+if [ -f "$settings" ]; then
+  echo "settings.json: $(cat "$settings")"
+  if grep -q '"theme"\|"language"' "$settings"; then echo "::error::--theme/--lang haben settings.json verändert"; exit 1; fi
+else
+  echo "settings.json: (keine)"
+fi
 test -s "$HOME/.local/share/RedScan/history.json" && echo "Verlauf gespeichert ($(stat -c %s "$HOME/.local/share/RedScan/history.json") Bytes)"
 cp "$log" "$out/startup.log" 2>/dev/null || true
 if grep -q "FEHLER" "$log"; then echo "::error::Fehler im Startprotokoll"; grep "FEHLER" "$log"; exit 1; fi

@@ -6,22 +6,22 @@ enum DeviceKind: String, Codable, CaseIterable {
 
     var label: String {
         switch self {
-        case .thisMac: return "Dieser Mac"
+        case .thisMac: return tr("This Mac", "Dieser Mac")
         case .router: return "Router / AP"
         case .computer: return "Computer"
         case .laptop: return "Laptop"
         case .phone: return "Smartphone"
         case .tablet: return "Tablet"
         case .tv: return "TV / Streaming"
-        case .speaker: return "Lautsprecher"
-        case .printer: return "Drucker"
-        case .nas: return "NAS / Speicher"
-        case .camera: return "Kamera"
+        case .speaker: return tr("Speaker", "Lautsprecher")
+        case .printer: return tr("Printer", "Drucker")
+        case .nas: return tr("NAS / Storage", "NAS / Speicher")
+        case .camera: return tr("Camera", "Kamera")
         case .iot: return "Smart Home / IoT"
-        case .console: return "Spielkonsole"
+        case .console: return tr("Game console", "Spielkonsole")
         case .server: return "Server"
         case .watch: return "Watch"
-        case .unknown: return "Unbekannt"
+        case .unknown: return tr("Unknown", "Unbekannt")
         }
     }
 
@@ -133,7 +133,10 @@ struct Device: Identifiable, Codable, Hashable {
         if let n = netbiosName { return n }
         if let s = services.first { return s.txt["fn"] ?? s.name }
         if let h = hostname { return h }
-        if let v = vendor { return "\(v.components(separatedBy: CharacterSet(charactersIn: ",.")).first ?? v)-Gerät" }
+        if let v = vendor {
+            let short = v.components(separatedBy: CharacterSet(charactersIn: ",.")).first ?? v
+            return tr("\(short) device", "\(short)-Gerät")
+        }
         return ip
     }
 
@@ -154,7 +157,7 @@ struct Device: Identifiable, Codable, Hashable {
             if m.hasPrefix("iphone") { return "iOS" }
             if m.hasPrefix("ipad") { return "iPadOS" }
             if m.hasPrefix("appletv") { return "tvOS" }
-            if m.hasPrefix("audioaccessory") { return "HomePod-Software" }
+            if m.hasPrefix("audioaccessory") { return tr("HomePod software", "HomePod-Software") }
             if m.contains("mac") || m.hasPrefix("imac") { return "macOS" }
             if m.hasPrefix("watch") { return "watchOS" }
         }
@@ -169,7 +172,7 @@ struct Device: Identifiable, Codable, Hashable {
         if blob.contains("android") || openPorts.contains(where: { $0.port == 5555 }) { return "Android" }
         if openPorts.contains(where: { $0.port == 62078 }) { return "iOS / iPadOS" }
         if let ttl {
-            if ttl > 128 { return "Netzwerk-OS (Router/Switch)" }
+            if ttl > 128 { return tr("Network OS (router/switch)", "Netzwerk-OS (Router/Switch)") }
             if ttl > 64 { return "Windows (TTL \(ttl))" }
             if vendor?.lowercased().contains("apple") ?? false { return "Apple (iOS/macOS)" }
             return "Linux / Unix / Android (TTL \(ttl))"
@@ -189,5 +192,5 @@ struct NetworkInfo: Hashable {
     var ssid: String?
     var cidr: String
     var hosts: [String]
-    var note: String?
+    var note: NetworkNote?
 }

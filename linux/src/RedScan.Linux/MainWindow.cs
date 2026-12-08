@@ -2,7 +2,10 @@ using RedScan.Core;
 
 namespace RedScan.Linux;
 
-/// <summary>Hauptfenster: Seitenleiste | Geräte/Verlauf | Detailbereich – Aufbau wie RootView.xaml (Windows).</summary>
+/// <summary>Seite im Hauptbereich (Tabs in der Seitenleiste).</summary>
+public enum Page { Devices, History, Settings }
+
+/// <summary>Hauptfenster: Seitenleiste | Geräte/Verlauf/Einstellungen | Detailbereich – Aufbau wie RootView.xaml (Windows).</summary>
 public sealed class MainWindow
 {
     private readonly Adw.Application _app;
@@ -10,8 +13,8 @@ public sealed class MainWindow
     private readonly AppModel _m = new();
 
     // Seitenleiste
-    private Gtk.Button _navDevices = null!, _navHistory = null!;
-    private Gtk.Image _navDevicesIcon = null!, _navHistoryIcon = null!;
+    private Gtk.Button _navDevices = null!, _navHistory = null!, _navSettings = null!;
+    private Gtk.Image _navDevicesIcon = null!, _navHistoryIcon = null!, _navSettingsIcon = null!;
     private RadarView _radar = null!;
     private Gtk.Button _scanButton = null!;
     private Gtk.Label _scanButtonLabel = null!;
@@ -22,12 +25,14 @@ public sealed class MainWindow
     private Gtk.Box _ssidRow = null!;
     private Gtk.Label _netSsid = null!, _netIf = null!, _netIp = null!, _netMac = null!, _netCidr = null!, _netGw = null!, _netDns = null!, _netHosts = null!, _netNote = null!;
     private Gtk.Label _statDevices = null!, _statPorts = null!, _statServices = null!;
-    private Gtk.Button _segDark = null!, _segLight = null!;
+    // Einstellungen
+    private Gtk.Button _segDark = null!, _segLight = null!, _segEnglish = null!, _segGerman = null!;
     private Gtk.Image _segDarkIcon = null!, _segLightIcon = null!;
 
     // Hauptbereich
     private Gtk.Label _pageTitle = null!, _subtitle = null!;
     private Gtk.Entry _search = null!;
+    private Gtk.MenuButton _export = null!;
     private Gtk.Stack _stack = null!;
     private Gtk.FlowBox _tiles = null!;
     private Gtk.Box _knownList = null!, _scanList = null!;
@@ -43,7 +48,8 @@ public sealed class MainWindow
     private Gtk.Label _toastText = null!;
     private int _toastSeq;
 
-    private bool _showHistory;
+    private readonly Gtk.Overlay _overlay;
+    private Page _page = Page.Devices;
     private Device? _selected;
     private string _detailState = "";
     private bool _deepRunning;
@@ -64,13 +70,14 @@ public sealed class MainWindow
         _win.SetIconName(Program.AppId);
         _win.AddCssClass("rs-window");
 
-        var overlay = Gtk.Overlay.New();
-        overlay.SetChild(BuildRoot());
-        overlay.AddOverlay(BuildToast());
-        _win.SetContent(overlay);
+        _overlay = Gtk.Overlay.New();
+        _overlay.SetChild(BuildRoot());
+        _overlay.AddOverlay(BuildToast());
+        _win.SetContent(_overlay);
 
         InstallActions();
         ThemeService.Changed += OnThemeChanged;
+        L.Changed += OnLanguageChanged;
 
         RefreshNetwork();
         RefreshHistory();
@@ -107,6 +114,9 @@ public sealed class MainWindow
         right.Append(body);
 
         root.Append(right);
+
+        UpdateNav();
+        UpdateSegments();
         return root;
     }
 
@@ -144,19 +154,26 @@ public sealed class MainWindow
         var titles = Ui.VBox(0);
         titles.SetValign(Gtk.Align.Center);
         titles.Append(Ui.Label("RedScan", "rs-app-title"));
-        titles.Append(Ui.Label("Netzwerk-Scanner", "rs-app-subtitle"));
+        titles.Append(Ui.Label(Tx.AppSubtitle, "rs-app-subtitle"));
         head.Append(titles);
         s.Append(head);
 
         // Navigation
         var nav = Ui.HBox(6);
-        nav.SetHomogeneous(true);
-        (_navDevices, _navDevicesIcon) = NavButton("grid", "Geräte");
-        (_navHistory, _navHistoryIcon) = NavButton("history", "Verlauf");
-        _navDevices.OnClicked += (_, _) => ShowHistory(false);
-        _navHistory.OnClicked += (_, _) => ShowHistory(true);
+        (_navDevices, _navDevicesIcon) = NavButton("grid", Tx.Devices);
+        (_navHistory, _navHistoryIcon) = NavButton("history", Tx.History);
+        (_navSettings, _navSettingsIcon) = NavButton("gear", null);
+        _navDevices.SetHexpand(true);
+        _navHistory.SetHexpand(true);
+        _navSettings.SetSizeRequest(44, -1);
+        _navSettings.AddCssClass("rs-nav-icon");
+        _navSettings.SetTooltipText(Tx.Settings);
+        _navDevices.OnClicked += (_, _) => ShowPage(Page.Devices);
+        _navHistory.OnClicked += (_, _) => ShowPage(Page.History);
+        _navSettings.OnClicked += (_, _) => ShowPage(Page.Settings);
         nav.Append(_navDevices);
         nav.Append(_navHistory);
+        nav.Append(_navSettings);
         s.Append(nav);
 
         // Radar
@@ -165,7 +182,7 @@ public sealed class MainWindow
         s.Append(_radar.Widget);
 
         // Scan-Steuerung
-        _scanButtonLabel = Gtk.Label.New("Netzwerk scannen");
+        _scanButtonLabel = Gtk.Label.New(_m.ScanButtonText);
         _scanButton = Ui.Button(_scanButtonLabel, "rs-red-button");
         _scanButton.SetActionName("app.scan-toggle");
         s.Append(_scanButton);
@@ -173,36 +190,37 @@ public sealed class MainWindow
         var prog = Ui.VBox(6);
         _progress = Gtk.ProgressBar.New();
         _progress.AddCssClass("rs-progress");
-        _phase = Ui.Wrapped("Bereit", "fs11", "rs-dim");
+        _phase = Ui.Wrapped(_m.Scanner.Phase, "fs11", "rs-dim");
         prog.Append(_progress);
         prog.Append(_phase);
         s.Append(prog);
 
         // Hinweis: ARP-Tabelle leer
         _arpWarning = Ui.VBox(6, "rs-warning");
-        _arpWarning.Append(Ui.Label("Zugriff eingeschränkt", "rs-bold", "rs-redtext", "fs12"));
-        _arpWarning.Append(Ui.Wrapped("Die ARP-Tabelle ist leer – MAC-Adressen und Hersteller fehlen möglicherweise.", "fs11", "rs-dim"));
+        _arpWarning.Append(Ui.Label(Tx.AccessLimited, "rs-bold", "rs-redtext", "fs12"));
+        _arpWarning.Append(Ui.Wrapped(Tx.ArpEmpty, "fs11", "rs-dim"));
         _arpWarning.SetVisible(false);
         s.Append(_arpWarning);
 
         // Ziel
         _target = Gtk.Entry.New();
         _target.AddCssClass("rs-entry");
-        _target.SetPlaceholderText("Ziel, z. B. 192.168.1.0/24");
+        _target.SetPlaceholderText(Tx.TargetPlaceholder);
+        if (_m.Scanner.CustomTarget is { Length: > 0 } custom) _target.GetBuffer().SetText(custom, -1);
         _target.OnChanged += (_, _) => _ = TargetChangedAsync();
         s.Append(_target);
 
         // Netzwerk-Infos
         var net = Ui.VBox(8, "rs-card");
-        net.Append(Ui.Label("NETZWERK", "rs-section"));
-        (_ssidRow, _netSsid) = NetRow(net, "WLAN", false);
-        (_, _netIf) = NetRow(net, "Interface", false);
-        (_, _netIp) = NetRow(net, "Eigene IP", true);
-        (_, _netMac) = NetRow(net, "MAC", true);
-        (_, _netCidr) = NetRow(net, "Subnetz", true);
-        (_, _netGw) = NetRow(net, "Gateway", true);
-        (_, _netDns) = NetRow(net, "DNS", true);
-        (_, _netHosts) = NetRow(net, "Hosts", false);
+        net.Append(Ui.Label(Tx.NetworkSection, "rs-section"));
+        (_ssidRow, _netSsid) = NetRow(net, Tx.WiFi, false);
+        (_, _netIf) = NetRow(net, Tx.Interface, false);
+        (_, _netIp) = NetRow(net, Tx.OwnIp, true);
+        (_, _netMac) = NetRow(net, Tx.Mac, true);
+        (_, _netCidr) = NetRow(net, Tx.Subnet, true);
+        (_, _netGw) = NetRow(net, Tx.Gateway, true);
+        (_, _netDns) = NetRow(net, Tx.Dns, true);
+        (_, _netHosts) = NetRow(net, Tx.Hosts, false);
         _netNote = Ui.Wrapped("", "fs10", "rs-redtext");
         net.Append(_netNote);
         s.Append(net);
@@ -210,51 +228,104 @@ public sealed class MainWindow
         // Statistik
         var stats = Ui.HBox(8);
         stats.SetHomogeneous(true);
-        stats.Append(Stat("Geräte", out _statDevices));
-        stats.Append(Stat("Ports", out _statPorts));
-        stats.Append(Stat("Dienste", out _statServices));
+        stats.Append(Stat(Tx.Devices, out _statDevices));
+        stats.Append(Stat(Tx.Ports, out _statPorts));
+        stats.Append(Stat(Tx.Services, out _statServices));
         s.Append(stats);
+
+        return column;
+    }
+
+    /// <summary>Tab in der Seitenleiste; ohne Text nur das Symbol (Einstellungen).</summary>
+    private (Gtk.Button, Gtk.Image) NavButton(string icon, string? text)
+    {
+        var box = Ui.HBox(6);
+        box.SetHalign(Gtk.Align.Center);
+        var img = Icons.Make(icon, text is null ? 15 : 13, IconColor.Text);
+        box.Append(img);
+        if (text is not null) box.Append(Ui.Label(text));
+        return (Ui.Button(box, "rs-nav"), img);
+    }
+
+    private static (Gtk.Button, Gtk.Image?) SegButton(string? icon, string text, string? code = null)
+    {
+        var box = Ui.HBox(code is null ? 6 : 7);
+        box.SetHalign(Gtk.Align.Center);
+        Gtk.Image? img = null;
+        if (icon is not null)
+        {
+            img = Icons.Make(icon, 12, IconColor.Dim);
+            box.Append(img);
+        }
+        if (code is not null)
+        {
+            var c = Ui.Label(code, "rs-langcode");
+            c.SetValign(Gtk.Align.Center);
+            box.Append(c);
+        }
+        box.Append(Ui.Label(text));
+        return (Ui.Button(box, "rs-seg"), img);
+    }
+
+    // ───────────────────────── Einstellungen ─────────────────────────
+
+    /// <summary>Sprache, Darstellung, Über RedScan – gleicher Aufbau wie unter Windows und macOS.</summary>
+    private Gtk.Widget BuildSettings()
+    {
+        var scroll = Gtk.ScrolledWindow.New();
+        scroll.SetPolicy(Gtk.PolicyType.Never, Gtk.PolicyType.Automatic);
+        var col = Ui.VBox(14);
+        col.SetSizeRequest(560, -1);
+        col.SetHalign(Gtk.Align.Start);
+        col.SetValign(Gtk.Align.Start);
+        Ui.Margins(col, 0, 20, 20, 20);
+        scroll.SetChild(col);
+
+        // Sprache
+        var lang = Ui.VBox(8, "rs-card");
+        lang.Append(Ui.Label(Tx.LanguageSection, "rs-section"));
+        lang.Append(Ui.Wrapped(Tx.LanguageHint, "fs11", "rs-dim"));
+        var langSeg = Ui.HBox(6, "rs-segment");
+        langSeg.SetHomogeneous(true);
+        langSeg.SetMarginTop(4);
+        (_segEnglish, _) = SegButton(null, Tx.English, "EN");
+        (_segGerman, _) = SegButton(null, Tx.German, "DE");
+        _segEnglish.OnClicked += (_, _) => LanguageService.Set(AppLanguage.English);
+        _segGerman.OnClicked += (_, _) => LanguageService.Set(AppLanguage.German);
+        langSeg.Append(_segEnglish);
+        langSeg.Append(_segGerman);
+        lang.Append(langSeg);
+        col.Append(lang);
 
         // Darstellung (Hell/Dunkel)
         var theme = Ui.VBox(8, "rs-card");
-        theme.SetTooltipText("Darstellung der App: hell oder dunkel");
-        theme.Append(Ui.Label("DARSTELLUNG", "rs-section"));
+        theme.Append(Ui.Label(Tx.AppearanceSection, "rs-section"));
+        theme.Append(Ui.Wrapped(Tx.AppearanceHint, "fs11", "rs-dim"));
         var seg = Ui.HBox(6, "rs-segment");
         seg.SetHomogeneous(true);
-        (_segDark, _segDarkIcon) = SegButton("moon", "Dunkel");
-        (_segLight, _segLightIcon) = SegButton("sun", "Hell");
+        seg.SetMarginTop(4);
+        Gtk.Image? darkIcon, lightIcon;
+        (_segDark, darkIcon) = SegButton("moon", Tx.Dark);
+        (_segLight, lightIcon) = SegButton("sun", Tx.Light);
+        _segDarkIcon = darkIcon!;
+        _segLightIcon = lightIcon!;
         _segDark.OnClicked += (_, _) => ThemeService.Set(AppTheme.Dark);
         _segLight.OnClicked += (_, _) => ThemeService.Set(AppTheme.Light);
         seg.Append(_segDark);
         seg.Append(_segLight);
         theme.Append(seg);
-        s.Append(theme);
+        col.Append(theme);
 
-        UpdateNav();
-        UpdateSegments();
-        return column;
-    }
+        // Über RedScan
+        var about = Ui.VBox(8, "rs-card");
+        about.Append(Ui.Label(Tx.AboutSection, "rs-section"));
+        DetailRow(about, Tx.Version, typeof(Program).Assembly.GetName().Version?.ToString(3), false);
+        DetailRow(about, Tx.License, Tx.LicenseName, false);
+        DetailRow(about, Tx.Website, Tx.WebsiteUrl, false);
+        DetailRow(about, Tx.DataFolder, System.IO.Path.GetDirectoryName(ThemeSettings.DefaultPath), true);
+        col.Append(about);
 
-    private (Gtk.Button, Gtk.Image) NavButton(string icon, string text)
-    {
-        var box = Ui.HBox(6);
-        box.SetHalign(Gtk.Align.Center);
-        var img = Icons.Make(icon, 13, IconColor.Text);
-        box.Append(img);
-        box.Append(Ui.Label(text));
-        return (Ui.Button(box, "rs-nav"), img);
-    }
-
-    private (Gtk.Button, Gtk.Image) SegButton(string icon, string text)
-    {
-        var box = Ui.HBox(6);
-        box.SetHalign(Gtk.Align.Center);
-        var img = Icons.Make(icon, 12, IconColor.Dim);
-        box.Append(img);
-        box.Append(Ui.Label(text));
-        var b = Ui.Button(box, "rs-seg");
-        b.SetTooltipText("Darstellung der App: hell oder dunkel");
-        return (b, img);
+        return scroll;
     }
 
     private static (Gtk.Box, Gtk.Label) NetRow(Gtk.Box parent, string label, bool mono)
@@ -294,7 +365,7 @@ public sealed class MainWindow
         var titles = Ui.VBox(0);
         titles.SetHexpand(true);
         titles.SetValign(Gtk.Align.Center);
-        _pageTitle = Ui.Label("Geräte", "rs-page-title");
+        _pageTitle = Ui.Label(Tx.Devices, "rs-page-title");
         _subtitle = Ui.Label("", "fs11", "rs-dim");
         titles.Append(_pageTitle);
         titles.Append(_subtitle);
@@ -303,22 +374,23 @@ public sealed class MainWindow
         _search = Gtk.Entry.New();
         _search.AddCssClass("rs-entry");
         _search.AddCssClass("rs-search");
-        _search.SetPlaceholderText("Suchen: IP, Name, Hersteller, Port …");
+        _search.SetPlaceholderText(Tx.SearchPlaceholder);
+        if (!string.IsNullOrEmpty(_m.SearchText)) _search.GetBuffer().SetText(_m.SearchText, -1);
         _search.SetSizeRequest(260, -1);
         _search.SetValign(Gtk.Align.Center);
         _search.OnChanged += (_, _) => { _m.SearchText = _search.GetBuffer().GetText(); Refresh(); };
         head.Append(_search);
 
         var menu = Gio.Menu.New();
-        menu.Append("Als JSON exportieren …", "app.export-json");
-        menu.Append("Als CSV exportieren …", "app.export-csv");
-        var export = Gtk.MenuButton.New();
-        export.AddCssClass("rs-ghost");
-        export.SetChild(Icons.Make("export", 14, IconColor.RedBright));
-        export.SetMenuModel(menu);
-        export.SetValign(Gtk.Align.Center);
-        export.SetTooltipText("Exportieren");
-        head.Append(export);
+        menu.Append(Tx.ExportJson, "app.export-json");
+        menu.Append(Tx.ExportCsv, "app.export-csv");
+        _export = Gtk.MenuButton.New();
+        _export.AddCssClass("rs-ghost");
+        _export.SetChild(Icons.Make("export", 14, IconColor.RedBright));
+        _export.SetMenuModel(menu);
+        _export.SetValign(Gtk.Align.Center);
+        _export.SetTooltipText(Tx.Export);
+        head.Append(_export);
         main.Append(head);
 
         _stack = Gtk.Stack.New();
@@ -356,7 +428,7 @@ public sealed class MainWindow
         knownScroll.SetHexpand(true);
         var knownCol = Ui.VBox(0);
         knownCol.SetValign(Gtk.Align.Start);
-        _historyEmpty = Ui.Label("Noch keine Geräte im Verlauf – starte einen Scan.", "fs12", "rs-dim");
+        _historyEmpty = Ui.Label(Tx.HistoryEmpty, "fs12", "rs-dim");
         _knownList = Ui.VBox(6);
         knownCol.Append(_historyEmpty);
         knownCol.Append(_knownList);
@@ -366,11 +438,11 @@ public sealed class MainWindow
         var scansCol = Ui.VBox(8);
         scansCol.SetSizeRequest(320, -1);
         var scansHead = Ui.HBox(0);
-        var scansLabel = Ui.Label("SCANS", "rs-section");
+        var scansLabel = Ui.Label(Tx.ScansSection, "rs-section");
         scansLabel.SetHexpand(true);
         scansHead.Append(scansLabel);
         var clear = Ui.Button(Icons.Make("trash", 12, IconColor.RedBright), "rs-ghost", "rs-small");
-        clear.SetTooltipText("Verlauf löschen");
+        clear.SetTooltipText(Tx.ClearHistory);
         clear.OnClicked += (_, _) => { _m.History.Clear(); RefreshHistory(); RebuildDetail(force: true); };
         scansHead.Append(clear);
         scansCol.Append(scansHead);
@@ -383,6 +455,7 @@ public sealed class MainWindow
         scansCol.Append(scanScroll);
         hist.Append(scansCol);
         _stack.AddNamed(hist, "history");
+        _stack.AddNamed(BuildSettings(), "settings");
 
         main.Append(_stack);
         return main;
@@ -436,8 +509,9 @@ public sealed class MainWindow
         Add("scan-toggle", () => { if (_m.IsScanning) _m.Cancel(); else _ = StartScanAsync(); });
         Add("scan", () => { if (!_m.IsScanning) _ = StartScanAsync(); }, "<Control>r", "F5");
         Add("cancel", () => _m.Cancel(), "<Control>period");
-        Add("devices", () => ShowHistory(false), "<Control>1");
-        Add("history", () => ShowHistory(true), "<Control>2");
+        Add("devices", () => ShowPage(Page.Devices), "<Control>1");
+        Add("history", () => ShowPage(Page.History), "<Control>2");
+        Add("settings", () => ShowPage(Page.Settings), "<Control>3", "<Control>comma");
         Add("export-json", () => _ = ExportAsync(json: true), "<Control>e");
         Add("export-csv", () => _ = ExportAsync(json: false), "<Control><Shift>e");
         Add("search", () => _search.GrabFocus(), "<Control>f");
@@ -519,7 +593,8 @@ public sealed class MainWindow
         }
         catch (Exception ex) { Log.Write("Autoscan-Fehler: " + ex); }
         int v = Array.IndexOf(args, "--view");
-        if (v >= 0 && v + 1 < args.Length && args[v + 1] == "history") ShowHistory(true);
+        if (v >= 0 && v + 1 < args.Length)
+            ShowPage(args[v + 1] switch { "history" => Page.History, "settings" => Page.Settings, _ => Page.Devices });
         if (args.Contains("--quit"))
         {
             await Task.Delay(1500);
@@ -547,9 +622,16 @@ public sealed class MainWindow
         _statPorts.SetLabel(_m.TotalOpenPorts.ToString());
         _statServices.SetLabel(_m.TotalServices.ToString());
         _arpWarning.SetVisible(_m.ArpBlocked);
-        _subtitle.SetLabel(_showHistory ? _m.HistoryCountText : _m.Subtitle);
+        _subtitle.SetLabel(HeaderSubtitle);
         UpdateScanState();
     }
+
+    private string HeaderSubtitle => _page switch
+    {
+        Page.History => _m.HistoryCountText,
+        Page.Settings => Tx.SettingsSubtitle,
+        _ => _m.Subtitle,
+    };
 
     /// <summary>Kacheln nur abgleichen statt neu aufbauen (sonst flackern alle Karten während des Scans).</summary>
     private void SyncTiles(IReadOnlyList<Device> target)
@@ -605,7 +687,7 @@ public sealed class MainWindow
         _netHosts.SetLabel(_m.NetHosts);
         _netNote.SetLabel(_m.NetNote);
         _netNote.SetVisible(_m.HasNote);
-        _subtitle.SetLabel(_showHistory ? _m.HistoryCountText : _m.Subtitle);
+        _subtitle.SetLabel(HeaderSubtitle);
     }
 
     private void RefreshHistory()
@@ -617,7 +699,7 @@ public sealed class MainWindow
 
         Ui.Clear(_scanList);
         foreach (var s in _m.History.Scans) _scanList.Append(ScanRow(s));
-        if (_showHistory) _subtitle.SetLabel(_m.HistoryCountText);
+        _subtitle.SetLabel(HeaderSubtitle);
     }
 
     private Gtk.Widget KnownRow(KnownDevice k)
@@ -644,7 +726,7 @@ public sealed class MainWindow
         {
             var box = Ui.HBox(5);
             box.Append(Icons.Make("power", 12, IconColor.RedBright));
-            box.Append(Ui.Label("Aufwecken", "fs11"));
+            box.Append(Ui.Label(Tx.Wake, "fs11"));
             var wake = Ui.Button(box, "rs-ghost");
             wake.SetValign(Gtk.Align.Center);
             wake.OnClicked += (_, _) => ShowToast(_m.Wake(k.Mac, k.Name));
@@ -664,23 +746,28 @@ public sealed class MainWindow
 
     // ───────────────────────── Navigation & Auswahl ─────────────────────────
 
-    private void ShowHistory(bool history)
+    private void ShowPage(Page page)
     {
-        _showHistory = history;
-        _stack.SetVisibleChildName(history ? "history" : "devices");
-        _pageTitle.SetLabel(history ? "Verlauf" : "Geräte");
-        _subtitle.SetLabel(history ? _m.HistoryCountText : _m.Subtitle);
-        if (history) RefreshHistory();
+        _page = page;
+        _stack.SetVisibleChildName(page switch { Page.History => "history", Page.Settings => "settings", _ => "devices" });
+        _pageTitle.SetLabel(page switch { Page.History => Tx.History, Page.Settings => Tx.Settings, _ => Tx.Devices });
+        _subtitle.SetLabel(HeaderSubtitle);
+        // Suche und Export nur bei Geräten und Verlauf
+        _search.SetVisible(page != Page.Settings);
+        _export.SetVisible(page != Page.Settings);
+        if (page == Page.History) RefreshHistory();
         UpdateNav();
-        _detail.SetVisible(!history && _selected != null);
+        _detail.SetVisible(page == Page.Devices && _selected != null);
     }
 
     private void UpdateNav()
     {
-        SetActive(_navDevices, !_showHistory);
-        SetActive(_navHistory, _showHistory);
-        Icons.Set(_navDevicesIcon, color: !_showHistory ? IconColor.White : IconColor.Text);
-        Icons.Set(_navHistoryIcon, color: _showHistory ? IconColor.White : IconColor.Text);
+        SetActive(_navDevices, _page == Page.Devices);
+        SetActive(_navHistory, _page == Page.History);
+        SetActive(_navSettings, _page == Page.Settings);
+        Icons.Set(_navDevicesIcon, color: _page == Page.Devices ? IconColor.White : IconColor.Text);
+        Icons.Set(_navHistoryIcon, color: _page == Page.History ? IconColor.White : IconColor.Text);
+        Icons.Set(_navSettingsIcon, color: _page == Page.Settings ? IconColor.White : IconColor.Text);
     }
 
     private void UpdateSegments()
@@ -690,6 +777,33 @@ public sealed class MainWindow
         SetActive(_segLight, light);
         Icons.Set(_segDarkIcon, color: !light ? IconColor.White : IconColor.Dim);
         Icons.Set(_segLightIcon, color: light ? IconColor.White : IconColor.Dim);
+        SetActive(_segEnglish, L.Current == AppLanguage.English);
+        SetActive(_segGerman, L.Current == AppLanguage.German);
+    }
+
+    /// <summary>
+    /// Alle Texte werden beim Aufbau gesetzt – nach einem Sprachwechsel die Oberfläche neu aufbauen.
+    /// Zustand (Scan, Auswahl, Seite, Suche, Ziel) liegt im AppModel bzw. in diesem Fenster und bleibt erhalten.
+    /// </summary>
+    private async void OnLanguageChanged()
+    {
+        await Task.Yield(); // erst nach dem Klick-Ereignis, das den Wechsel ausgelöst hat
+        try
+        {
+            _cards.Clear();
+            _shown.Clear();
+            _detailState = "";
+            _deepButton = null;
+            _overlay.SetChild(BuildRoot());
+            _win.SetTitle(Program.WindowTitle);
+            RefreshNetwork();
+            RefreshHistory();
+            Refresh();
+            ShowPage(_page);
+            if (_selected != null) RebuildDetail(force: true);
+            Log.Write("Oberfläche in neuer Sprache aufgebaut");
+        }
+        catch (Exception ex) { Log.Write("FEHLER: Neuaufbau nach Sprachwechsel: " + ex); }
     }
 
     private static void SetActive(Gtk.Widget w, bool active)
@@ -731,7 +845,7 @@ public sealed class MainWindow
         var state = _m.DetailState(d) + "|" + _deepRunning;
         if (!force && state == _detailState) return;
         _detailState = state;
-        _detail.SetVisible(!_showHistory);
+        _detail.SetVisible(_page == Page.Devices);
 
         Ui.Clear(_detailContent);
         _deepButton = null;
@@ -745,7 +859,7 @@ public sealed class MainWindow
         top.Append(spacer);
         var close = Ui.Button(Icons.Make("close", 12, IconColor.Dim), "rs-close");
         close.SetValign(Gtk.Align.Start);
-        close.SetTooltipText("Schließen");
+        close.SetTooltipText(Tx.Close);
         close.OnClicked += (_, _) => CloseDetail();
         top.Append(close);
         _detailContent.Append(top);
@@ -760,7 +874,7 @@ public sealed class MainWindow
         var actions = Ui.HBox(8);
         var deepBox = Ui.HBox(6);
         deepBox.Append(Icons.Make("search", 13, IconColor.White));
-        deepBox.Append(Gtk.Label.New(_deepRunning ? "Tiefenscan läuft …" : "Tiefenscan"));
+        deepBox.Append(Gtk.Label.New(_deepRunning ? Tx.DeepScanRunning : Tx.DeepScan));
         _deepButton = Ui.Button(deepBox, "rs-red-button");
         _deepButton.SetHalign(Gtk.Align.Start);
         _deepButton.SetSensitive(!_deepRunning);
@@ -768,26 +882,26 @@ public sealed class MainWindow
         _deepButton.OnClicked += (_, _) => _ = DeepScanAsync(ip);
         actions.Append(_deepButton);
         var wake = Ui.Button(Icons.Make("power", 14, IconColor.RedBright), "rs-ghost");
-        wake.SetTooltipText("Aufwecken (Wake-on-LAN)");
+        wake.SetTooltipText(Tx.WakeOnLan);
         wake.OnClicked += (_, _) => ShowToast(_m.Wake(d.Mac, d.DisplayName));
         actions.Append(wake);
         _detailContent.Append(actions);
 
         // Identität
         var id = Ui.VBox(8, "rs-card");
-        id.Append(Ui.Label("IDENTITÄT", "rs-section"));
-        DetailRow(id, "Typ", d.Kind.Label(), false);
-        DetailRow(id, "Hersteller", d.Vendor, false);
-        DetailRow(id, "MAC", d.Mac, true);
-        DetailRow(id, "Hostname", d.Hostname, true);
-        DetailRow(id, "mDNS-Name", d.MdnsName, true);
-        DetailRow(id, "NetBIOS", d.NetbiosName, true);
-        DetailRow(id, "Verlauf", _m.HistoryTextFor(d), false);
+        id.Append(Ui.Label(Tx.IdentitySection, "rs-section"));
+        DetailRow(id, Tx.Type, d.Kind.Label(), false);
+        DetailRow(id, Tx.Vendor, d.Vendor, false);
+        DetailRow(id, Tx.Mac, d.Mac, true);
+        DetailRow(id, Tx.Hostname, d.Hostname, true);
+        DetailRow(id, Tx.MdnsName, d.MdnsName, true);
+        DetailRow(id, Tx.NetBios, d.NetbiosName, true);
+        DetailRow(id, Tx.HistoryLabel, _m.HistoryTextFor(d), false);
         _detailContent.Append(id);
 
         // Offene Ports
         var ports = Ui.VBox(8, "rs-card");
-        ports.Append(Ui.Label("OFFENE PORTS", "rs-section"));
+        ports.Append(Ui.Label(Tx.OpenPortsSection, "rs-section"));
         foreach (var p in d.OpenPorts)
         {
             var row = Ui.HBox(10);
@@ -801,7 +915,7 @@ public sealed class MainWindow
             row.Append(badge);
             var txt = Ui.VBox(0);
             txt.SetHexpand(true);
-            txt.Append(Ui.Wrapped(p.Service, "fs12", "rs-semibold", "rs-text"));
+            txt.Append(Ui.Wrapped(p.ServiceLabel, "fs12", "rs-semibold", "rs-text"));
             if (p.HasBanner) txt.Append(Ui.Selectable(Ui.Wrapped(p.Banner, "fs10", "rs-mono", "rs-dim")));
             row.Append(txt);
             ports.Append(row);
@@ -812,7 +926,7 @@ public sealed class MainWindow
         if (d.Services.Count > 0)
         {
             var svc = Ui.VBox(8, "rs-card");
-            svc.Append(Ui.Label("DIENSTE (BONJOUR)", "rs-section"));
+            svc.Append(Ui.Label(Tx.ServicesSection, "rs-section"));
             foreach (var s in d.Services)
             {
                 var item = Ui.VBox(0);
@@ -860,7 +974,7 @@ public sealed class MainWindow
     private async Task ExportAsync(bool json)
     {
         var dialog = Gtk.FileDialog.New();
-        dialog.SetTitle(json ? "Als JSON exportieren" : "Als CSV exportieren");
+        dialog.SetTitle(json ? Tx.ExportJsonTitle : Tx.ExportCsvTitle);
         dialog.SetInitialName(json ? "RedScan.json" : "RedScan.csv");
         Gio.File? file;
         try { file = await dialog.SaveAsync(_win); }
@@ -875,9 +989,9 @@ public sealed class MainWindow
         try
         {
             await File.WriteAllTextAsync(path, json ? _m.ToJson() : _m.ToCsv());
-            ShowToast(json ? "Als JSON gespeichert" : "Als CSV gespeichert");
+            ShowToast(json ? Tx.SavedJson : Tx.SavedCsv);
         }
-        catch (Exception e) { ShowToast("Export fehlgeschlagen: " + e.Message); }
+        catch (Exception e) { ShowToast(Tx.ExportFailed(e.Message)); }
     }
 
     // ───────────────────────── Toast ─────────────────────────
@@ -920,7 +1034,7 @@ public sealed class DeviceCard
         top.Append(spacer);
         _gateway = Ui.HBox(0, "rs-gw-pill", "rs-gradient");
         _gateway.SetValign(Gtk.Align.Start);
-        _gateway.Append(Gtk.Label.New("Gateway"));
+        _gateway.Append(Gtk.Label.New(Tx.Gateway));
         top.Append(_gateway);
         card.Append(top);
 
