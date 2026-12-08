@@ -7,6 +7,7 @@ on:
       - 'linux/**'
       - 'windows/src/RedScan.Core/**'
       - 'windows/src/RedScan.Tests/**'
+      - 'Resources/oui.txt'
       - 'LICENSE'
       - '.github/workflows/linux.yml'
     tags: ['linux-v*']
@@ -15,6 +16,7 @@ on:
       - 'linux/**'
       - 'windows/src/RedScan.Core/**'
       - 'windows/src/RedScan.Tests/**'
+      - 'Resources/oui.txt'
       - '.github/workflows/linux.yml'
   workflow_dispatch:
 

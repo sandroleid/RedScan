@@ -10,7 +10,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="Resources\oui.txt" />
+    <!-- Einzige Kopie liegt in Resources/ im Stammverzeichnis (auch von der macOS-App genutzt) -->
+    <EmbeddedResource Include="..\..\..\Resources\oui.txt" LogicalName="RedScan.Core.Resources.oui.txt" />
   </ItemGroup>
 
 </Project>
