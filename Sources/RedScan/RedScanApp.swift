@@ -216,6 +216,22 @@ enum CICapture {
         return AppLanguage.parse(args[i + 1])
     }
 
+    /// `--snapshot-dir <ordner>`: Fenster an jeder Marke selbst als PNG speichern (ohne Bildschirmaufnahme-Berechtigung).
+    static var snapshotDir: String? {
+        let args = CommandLine.arguments
+        guard let i = args.firstIndex(of: "--snapshot-dir"), i + 1 < args.count else { return nil }
+        return args[i + 1]
+    }
+
+    static func snapshot(_ win: NSWindow?, _ name: String) {
+        guard let dir = snapshotDir, let view = win?.contentView,
+              let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+        view.cacheDisplay(in: view.bounds, to: rep)
+        let url = URL(fileURLWithPath: dir).appendingPathComponent(name + ".png")
+        try? rep.representation(using: .png, properties: [:])?.write(to: url)
+        print("Snapshot: \(url.path)")
+    }
+
     static func run(scanner: NetScanner, selection: SelectionState, appearance: AppearanceStore, language: LanguageStore) {
         guard enabled, !done else { return }
         done = true
@@ -241,10 +257,12 @@ enum CICapture {
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 2_000_000_000)
             print("Fenster-ID \(win?.windowNumber ?? 0) Größe \(win.map { "\(Int($0.frame.width))x\(Int($0.frame.height))" } ?? "-") Darstellung \(win?.effectiveAppearance.name.rawValue ?? "-")")
+            snapshot(win, "geraete")
             print("BEREIT-OBEN")
             try? await Task.sleep(nanoseconds: 6_000_000_000)
             selection.tab = .settings
             try? await Task.sleep(nanoseconds: 2_000_000_000)
+            snapshot(win, "einstellungen")
             print("BEREIT-EINSTELLUNGEN")
         }
     }

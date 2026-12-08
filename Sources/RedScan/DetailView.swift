@@ -129,7 +129,7 @@ struct DetailView: View {
             } else {
                 ForEach(device.openPorts) { p in
                     HStack(alignment: .top, spacing: 10) {
-                        Text("\(p.port)")
+                        Text(verbatim: String(p.port))
                             .font(.system(size: 12, weight: .bold, design: .monospaced))
                             .foregroundStyle(Color.white)
                             .frame(width: 52, height: 22)
