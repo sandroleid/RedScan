@@ -34,7 +34,7 @@ AppPublisher={#AppPublisher}
 AppPublisherURL={#AppUrl}
 AppSupportURL={#AppUrl}/issues
 AppUpdatesURL={#AppUrl}/releases
-AppComments=Netzwerk-Scanner im roten Design
+AppComments=Network scanner in a red design
 AppCopyright=GNU General Public License v3.0
 
 ; Installation nach C:\Program Files\RedScan (64-Bit), dafür Admin-Rechte (UAC)
@@ -72,8 +72,13 @@ VersionInfoDescription={#AppName} Setup
 VersionInfoCopyright=GNU General Public License v3.0
 
 [Languages]
-Name: "de"; MessagesFile: "compiler:Languages\German.isl"
+; Englisch zuerst = Standard; auf deutschem Windows wählt Setup automatisch Deutsch vor
 Name: "en"; MessagesFile: "compiler:Default.isl"
+Name: "de"; MessagesFile: "compiler:Languages\German.isl"
+
+[CustomMessages]
+en.AppComment=Network Scanner
+de.AppComment=Netzwerk-Scanner
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
@@ -94,8 +99,8 @@ Type: dirifempty; Name: "{app}"
 Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Comment: "Netzwerk-Scanner"
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Comment: "Netzwerk-Scanner"; Tasks: desktopicon
+Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Comment: "{cm:AppComment}"
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Comment: "{cm:AppComment}"; Tasks: desktopicon
 
 [Run]
 ; postinstall startet die App als der ursprüngliche (nicht erhöhte) Benutzer

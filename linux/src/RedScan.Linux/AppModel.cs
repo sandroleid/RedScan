@@ -16,7 +16,7 @@ public sealed class AppModel
     public DeviceKind? KindFilter { get; set; }
 
     public bool IsScanning => Scanner.IsScanning;
-    public string ScanButtonText => Scanner.IsScanning ? "Scan abbrechen" : "Netzwerk scannen";
+    public string ScanButtonText => Scanner.IsScanning ? Tx.CancelScan : Tx.ScanNetwork;
     public int DeviceCount => Scanner.DeviceCount;
     public int TotalOpenPorts => Scanner.TotalOpenPorts;
     public int TotalServices => Scanner.TotalServices;
@@ -29,18 +29,18 @@ public sealed class AppModel
     {
         get
         {
-            if (Scanner.DeviceCount == 0) return Scanner.IsScanning ? "Suche läuft …" : "Noch kein Scan durchgeführt";
-            return $"{Scanner.DeviceCount} Geräte · {Scanner.Network?.Cidr}";
+            if (Scanner.DeviceCount == 0) return Scanner.IsScanning ? Tx.Searching : Tx.NoScanYet;
+            return $"{Tx.DeviceCount(Scanner.DeviceCount)} · {Scanner.Network?.Cidr}";
         }
     }
 
-    public string HistoryCountText => $"{History.Known.Count} bekannte Geräte · {History.Scans.Count} Scans";
+    public string HistoryCountText => Tx.HistoryCount(History.Known.Count, History.Scans.Count);
 
     public string HistoryTextFor(Device d)
     {
         var k = History.KnownFor(d);
         if (k is null) return "";
-        return $"Zuerst {k.FirstSeen:dd.MM.yyyy HH:mm} · zuletzt {k.LastSeen:dd.MM.yyyy HH:mm} · {k.SeenCount}× gesehen";
+        return Tx.HistoryText(k.FirstSeen, k.LastSeen, k.SeenCount);
     }
 
     // Netzwerk-Infos (Seitenleiste)
@@ -52,7 +52,7 @@ public sealed class AppModel
     public string NetCidr => Scanner.Network?.Cidr ?? "–";
     public string NetGateway => Scanner.Network?.Gateway ?? "–";
     public string NetDns => Scanner.Network is { Dns.Count: > 0 } n ? string.Join(", ", n.Dns) : "–";
-    public string NetHosts => Scanner.Network != null ? $"{Scanner.Network.Hosts.Count:N0} Adressen" : "–";
+    public string NetHosts => Scanner.Network != null ? Tx.Addresses(Scanner.Network.Hosts.Count) : "–";
     public string NetNote => Scanner.Network?.Note ?? "";
     public bool HasNote => !string.IsNullOrEmpty(Scanner.Network?.Note);
 
@@ -96,11 +96,11 @@ public sealed class AppModel
 
     public string Wake(string? mac, string? name)
     {
-        if (string.IsNullOrEmpty(mac)) return "Keine MAC-Adresse bekannt";
+        if (string.IsNullOrEmpty(mac)) return Tx.NoMacKnown;
         var targets = new List<string>();
         if (Scanner.Network is { } net && WakeOnLan.Broadcast(net) is { } b) targets.Add(b);
         bool ok = WakeOnLan.Wake(mac!, targets);
-        return ok ? $"Magic Packet an „{name}“ gesendet ({mac})" : $"Ungültige MAC-Adresse: {mac}";
+        return ok ? Tx.MagicPacketSent(name, mac!) : Tx.InvalidMac(mac!);
     }
 
     // Export
@@ -118,7 +118,7 @@ public sealed class AppModel
     {
         static string Esc(string? s) => "\"" + (s ?? "").Replace("\"", "\"\"") + "\"";
         var sb = new StringBuilder();
-        sb.AppendLine("IP;Name;Typ;MAC;Hersteller;Hostname;mDNS;NetBIOS;OS;Latenz ms;Offene Ports;Dienste");
+        sb.AppendLine(Tx.CsvHeader);
         foreach (var d in Scanner.SortedDevices)
             sb.AppendLine(string.Join(";", new[]
             {

@@ -7,6 +7,7 @@ on:
       - 'linux/**'
       - 'windows/src/RedScan.Core/**'
       - 'windows/src/RedScan.Tests/**'
+      - 'Resources/oui.txt'
       - 'LICENSE'
       - '.github/workflows/linux.yml'
     tags: ['linux-v*']
@@ -15,6 +16,7 @@ on:
       - 'linux/**'
       - 'windows/src/RedScan.Core/**'
       - 'windows/src/RedScan.Tests/**'
+      - 'Resources/oui.txt'
       - '.github/workflows/linux.yml'
   workflow_dispatch:
 
@@ -172,16 +174,18 @@ jobs:
           base="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}"
           rx=$(cd dist && ls *.x86_64.rpm); ra=$(cd dist && ls *.aarch64.rpm); ar=$(cd dist && ls *.pkg.tar.zst)
           {
-            echo "## RedScan für Linux $v"
+            echo "## RedScan for Linux $v"
+            echo
+            echo "Network scanner for Linux (GTK 4 / libadwaita) – English (default) and German, Settings tab for language and appearance."
             echo
             echo "### Fedora"
-            echo "dnf lädt das Paket direkt von GitHub und installiert GTK 4, libadwaita & Co. mit."
+            echo "dnf downloads the package straight from GitHub and installs GTK 4, libadwaita & co. along with it."
             echo
-            echo "**x86_64** (normale PCs und Laptops):"
+            echo "**x86_64** (regular PCs and laptops):"
             echo '```sh'
             echo "sudo dnf install $base/$rx"
             echo '```'
-            echo "**aarch64 / ARM** (z. B. Fedora Asahi Remix auf Apple-Silicon-Macs, Raspberry Pi):"
+            echo "**aarch64 / ARM** (e.g. Fedora Asahi Remix on Apple Silicon Macs, Raspberry Pi):"
             echo '```sh'
             echo "sudo dnf install $base/$ra"
             echo '```'
@@ -190,15 +194,14 @@ jobs:
             echo '```sh'
             echo "sudo pacman -U $base/$ar"
             echo '```'
-            echo 'oder aus dem AUR: `yay -S redscan-bin`'
             echo
-            echo "### Andere Distributionen"
+            echo "### Other distributions"
             echo "- x86_64: $base/RedScan-Linux-$v-x86_64.tar.gz"
             echo "- aarch64 / ARM: $base/RedScan-Linux-$v-aarch64.tar.gz"
             echo
-            echo 'Entpacken und `usr/bin/redscan` starten (benötigt GTK 4.12+, libadwaita 1.4+, ICU und OpenSSL).'
+            echo 'Extract and run `usr/bin/redscan` (requires GTK 4.12+, libadwaita 1.4+, ICU and OpenSSL).'
             echo
-            echo 'Die Architektur zeigt `uname -m` (`x86_64` oder `aarch64`).'
+            echo 'Your architecture: `uname -m` (`x86_64` or `aarch64`). Only scan networks you own or are allowed to scan.'
           } > notes.md
           cat notes.md
-          gh release create "${GITHUB_REF_NAME}" dist/* --title "RedScan für Linux $v" --notes-file notes.md
+          gh release create "${GITHUB_REF_NAME}" dist/* --title "RedScan for Linux $v" --notes-file notes.md

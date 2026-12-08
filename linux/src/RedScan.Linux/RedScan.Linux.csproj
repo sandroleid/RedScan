@@ -8,9 +8,9 @@
     <LangVersion>latest</LangVersion>
     <RootNamespace>RedScan.Linux</RootNamespace>
     <AssemblyName>RedScan</AssemblyName>
-    <Version>1.0.0</Version>
-    <!-- Nur deutsche Ressourcen ausliefern -->
-    <SatelliteResourceLanguages>de</SatelliteResourceLanguages>
+    <Version>1.1.0</Version>
+    <!-- Nur englische (Standard) und deutsche Ressourcen ausliefern -->
+    <SatelliteResourceLanguages>en;de</SatelliteResourceLanguages>
     <!-- GirCore nutzt Reflection – nicht trimmen -->
     <PublishTrimmed>false</PublishTrimmed>
     <InvariantGlobalization>false</InvariantGlobalization>

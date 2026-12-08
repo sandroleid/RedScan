@@ -41,7 +41,7 @@ public sealed class NavBackgroundConverter : IValueConverter
 public sealed class TabTitleConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, string language)
-        => value is true ? "Verlauf" : "Geräte";
+        => value is true ? Tx.History : Tx.Devices;
     public object ConvertBack(object value, Type targetType, object parameter, string language) => throw new NotSupportedException();
 }
 

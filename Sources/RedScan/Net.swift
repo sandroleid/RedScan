@@ -206,17 +206,17 @@ enum NetworkDetector {
 
         let prefix = IPv4.prefixLength(addr.mask)
         var cidr = "\(IPv4.toString(addr.ip & addr.mask))/\(prefix)"
-        var note: String?
+        var note: NetworkNote?
         if prefix < 16 {
             cidr = "\(IPv4.toString(addr.ip & 0xFFFF_0000))/16"
-            note = "Sehr großes Netz (/\(prefix)) – es wird das eigene /16 gescannt. Eigenes Ziel unten eintragen."
+            note = .hugeNetwork(prefix: prefix)
         }
         if let c = customCIDR?.trimmingCharacters(in: .whitespaces), !c.isEmpty {
-            if IPv4.hosts(cidr: c) != nil { cidr = c; note = nil } else { note = "Ungültiges Ziel „\(c)“ (erlaubt: /16 bis /32)." }
+            if IPv4.hosts(cidr: c) != nil { cidr = c; note = nil } else { note = .invalidTarget(c) }
         }
         let count = IPv4.hosts(cidr: cidr)?.count ?? 0
         if note == nil && count > 1024 {
-            note = "Großes Netz: \(count.formatted()) Adressen – der Ping-Sweep dauert ca. \(count / 2000 + 3) s."
+            note = .largeNetwork(hosts: count)
         }
 
         let dnsOut = Shell.run("/usr/sbin/scutil", ["--dns"])

@@ -9,33 +9,54 @@ public sealed partial class RootView : UserControl
 {
     public MainViewModel VM { get; }
     private readonly DispatcherQueue _dispatcher;
+    private static bool _autoscanStarted, _viewApplied;
 
-    public RootView()
+    /// <summary>Für den XAML-Typkatalog; die App erzeugt die Ansicht mit dem gemeinsamen ViewModel.</summary>
+    public RootView() : this(new MainViewModel()) { }
+
+    /// <summary>Die Ansicht wird nach einem Sprachwechsel neu erzeugt; das ViewModel (Scan-Zustand) bleibt dasselbe.</summary>
+    public RootView(MainViewModel vm)
     {
         App.Log("Oberfläche wird aufgebaut");
-        VM = new MainViewModel();
+        VM = vm;
         _dispatcher = DispatcherQueue.GetForCurrentThread();
         InitializeComponent();
         VM.Toast += ShowToast;
-        Loaded += OnLoaded;
-        VM.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName is nameof(MainViewModel.IsScanning) or nameof(MainViewModel.DeviceCount))
-                UpdateRadar();
-        };
-        Loaded += (_, _) => UpdateRadar();
+        VM.PropertyChanged += OnVmChanged;
         ThemeService.Changed += VM.RaiseTheme;
+        Loaded += OnLoaded;
+        Loaded += (_, _) => UpdateRadar();
+        // Abgelöste Ansicht (Sprachwechsel) soll keine Ereignisse mehr empfangen
+        Unloaded += (_, _) =>
+        {
+            VM.Toast -= ShowToast;
+            VM.PropertyChanged -= OnVmChanged;
+            ThemeService.Changed -= VM.RaiseTheme;
+        };
         App.Log("Oberfläche aufgebaut");
+    }
+
+    private void OnVmChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(MainViewModel.IsScanning) or nameof(MainViewModel.DeviceCount))
+            UpdateRadar();
     }
 
     private void OnThemeDark(object sender, RoutedEventArgs e) => ThemeService.Set(AppTheme.Dark);
     private void OnThemeLight(object sender, RoutedEventArgs e) => ThemeService.Set(AppTheme.Light);
+    private void OnLanguageEnglish(object sender, RoutedEventArgs e) => LanguageService.Set(AppLanguage.English);
+    private void OnLanguageGerman(object sender, RoutedEventArgs e) => LanguageService.Set(AppLanguage.German);
 
     /// <summary>Kommandozeile: --autoscan startet sofort einen Scan, --dump &lt;Pfad&gt; speichert das Ergebnis als JSON.</summary>
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         var args = Environment.GetCommandLineArgs();
-        if (!args.Contains("--autoscan")) return;
+        int view = Array.IndexOf(args, "--view");
+        if (view >= 0 && view + 1 < args.Length && !_viewApplied)
+            VM.Page = args[view + 1] switch { "history" => AppPage.History, "settings" => AppPage.Settings, _ => AppPage.Devices };
+        _viewApplied = true;
+        if (!args.Contains("--autoscan") || _autoscanStarted) return;
+        _autoscanStarted = true;
         int t = Array.IndexOf(args, "--target");
         if (t >= 0 && t + 1 < args.Length) VM.CustomTarget = args[t + 1];
         App.Log($"Autoscan gestartet (Ziel: {VM.NetCidr})");
@@ -59,8 +80,9 @@ public sealed partial class RootView : UserControl
         else _dispatcher.TryEnqueue(() => Radar.Update(VM.IsScanning, VM.RadarBlips));
     }
 
-    private void OnShowDevices(object sender, RoutedEventArgs e) => VM.ShowHistory = false;
-    private void OnShowHistory(object sender, RoutedEventArgs e) => VM.ShowHistory = true;
+    private void OnShowDevices(object sender, RoutedEventArgs e) => VM.Page = AppPage.Devices;
+    private void OnShowHistory(object sender, RoutedEventArgs e) => VM.Page = AppPage.History;
+    private void OnShowSettings(object sender, RoutedEventArgs e) => VM.Page = AppPage.Settings;
     private void OnCloseDetail(object sender, RoutedEventArgs e) => VM.SelectedDevice = null;
 
     private void OnSearchChanged(object sender, TextChangedEventArgs e)

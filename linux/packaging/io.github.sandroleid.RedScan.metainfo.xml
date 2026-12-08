@@ -4,18 +4,28 @@
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-only</project_license>
   <name>RedScan</name>
-  <summary>Netzwerk-Scanner im roten Design</summary>
+  <summary>Network scanner in a red design</summary>
+  <summary xml:lang="de">Netzwerk-Scanner im roten Design</summary>
   <description>
     <p>
+      RedScan finds every device on your local network and collects as much information as possible:
+      vendor, name, model, operating system, open ports, services, web pages and certificates.
+    </p>
+    <p xml:lang="de">
       RedScan findet alle Geräte im lokalen Netz und sammelt so viele Informationen wie möglich:
       Hersteller, Namen, Modell, Betriebssystem, offene Ports, Dienste, Webseiten und Zertifikate.
     </p>
     <ul>
-      <li>Geräteerkennung per Ping-Sweep und ARP-Tabelle</li>
-      <li>Hersteller aus der MAC-Adresse, Namen über mDNS/Bonjour, NetBIOS, DNS und UPnP</li>
-      <li>Port-Scan, Tiefenscan, Banner, Webseiten-Titel und TLS-Zertifikate</li>
-      <li>Verlauf mit neuen und verschwundenen Geräten, Wake-on-LAN, Export als JSON oder CSV</li>
-      <li>Hell- und Dunkelmodus</li>
+      <li>Device discovery via ping sweep and ARP table</li>
+      <li xml:lang="de">Geräteerkennung per Ping-Sweep und ARP-Tabelle</li>
+      <li>Vendor from the MAC address, names via mDNS/Bonjour, NetBIOS, DNS and UPnP</li>
+      <li xml:lang="de">Hersteller aus der MAC-Adresse, Namen über mDNS/Bonjour, NetBIOS, DNS und UPnP</li>
+      <li>Port scan, deep scan, banners, page titles and TLS certificates</li>
+      <li xml:lang="de">Port-Scan, Tiefenscan, Banner, Webseiten-Titel und TLS-Zertifikate</li>
+      <li>History with new and vanished devices, Wake-on-LAN, export as JSON or CSV</li>
+      <li xml:lang="de">Verlauf mit neuen und verschwundenen Geräten, Wake-on-LAN, Export als JSON oder CSV</li>
+      <li>English and German, light and dark mode</li>
+      <li xml:lang="de">Englisch und Deutsch, Hell- und Dunkelmodus</li>
     </ul>
   </description>
   <launchable type="desktop-id">io.github.sandroleid.RedScan.desktop</launchable>
@@ -33,6 +43,11 @@
     <display_length compare="ge">1000</display_length>
   </requires>
   <releases>
+    <release version="1.1.0" date="2026-12-08">
+      <description>
+        <p>English user interface (default) with German as an option, new Settings tab for language and appearance.</p>
+      </description>
+    </release>
     <release version="1.0.0" date="2026-12-07">
       <description>
         <p>Erste Linux-Version (GTK 4 / libadwaita) für Fedora und Arch Linux.</p>

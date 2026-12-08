@@ -37,23 +37,23 @@ public static class NetworkDetector
         uint mask = IPv4.ToUInt32(chosenAddr.IPv4Mask!.ToString())!.Value;
         int prefix = IPv4.PrefixLength(mask);
         string cidr = $"{IPv4.ToString(ip & mask)}/{prefix}";
-        string? note = null;
+        Func<string>? note = null;
 
         if (prefix < 16)
         {
             cidr = $"{IPv4.ToString(ip & 0xFFFF0000)}/16";
-            note = $"Sehr großes Netz (/{prefix}) – es wird das eigene /16 gescannt. Eigenes Ziel unten eintragen.";
+            note = () => Tx.NoteHugeNetwork(prefix);
         }
 
         if (!string.IsNullOrWhiteSpace(customCidr))
         {
             if (IPv4.Hosts(customCidr.Trim()) != null) { cidr = customCidr.Trim(); note = null; }
-            else note = $"Ungültiges Ziel „{customCidr.Trim()}“ (erlaubt: /16 bis /32).";
+            else { var bad = customCidr.Trim(); note = () => Tx.NoteInvalidTarget(bad); }
         }
 
         var hosts = IPv4.Hosts(cidr) ?? new List<string>();
         if (note is null && hosts.Count > 1024)
-            note = $"Großes Netz: {hosts.Count:N0} Adressen – der Ping-Sweep dauert ca. {hosts.Count / 2000 + 3} s.";
+            { int count = hosts.Count; note = () => Tx.NoteLargeNetwork(count); }
 
         var gw = p.GatewayAddresses.FirstOrDefault(g => g.Address.AddressFamily == AddressFamily.InterNetwork)?.Address.ToString();
         var dns = p.DnsAddresses.Where(a => a.AddressFamily == AddressFamily.InterNetwork).Select(a => a.ToString()).Distinct().ToList();
@@ -78,7 +78,7 @@ public static class NetworkDetector
             Ssid = IsWireless(chosen) ? (OperatingSystem.IsLinux() ? LinuxWifiSsid(chosen.Name) : WifiSsid()) : null,
             Cidr = cidr,
             Hosts = hosts,
-            Note = note
+            NoteText = note
         };
     }
 

@@ -9,6 +9,9 @@ using RedScan.Core;
 
 namespace RedScan.App;
 
+/// <summary>Seite im Hauptbereich (Tabs in der Seitenleiste).</summary>
+public enum AppPage { Devices, History, Settings }
+
 public sealed class MainViewModel : INotifyPropertyChanged
 {
     private readonly Scanner _scanner = new();
@@ -53,8 +56,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
         WakeKnownCommand = new RelayCommand(p => { if (p is KnownDevice k) WakeDevice(k.Mac, k.Name); });
         ExportJsonCommand = new RelayCommand(ExportJson);
         ExportCsvCommand = new RelayCommand(ExportCsv);
-        ShowDevicesCommand = new RelayCommand(() => ShowHistory = false);
-        ShowHistoryCommand = new RelayCommand(() => ShowHistory = true);
+        ShowDevicesCommand = new RelayCommand(() => Page = AppPage.Devices);
+        ShowHistoryCommand = new RelayCommand(() => Page = AppPage.History);
         ClearHistoryCommand = new RelayCommand(() => { _history.Clear(); RefreshHistory(); });
         RefreshNetworkCommand = new RelayCommand(() => { _scanner.RefreshNetwork(); RaiseNetwork(); });
 
@@ -122,6 +125,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(TotalServices));
         OnPropertyChanged(nameof(ArpBlocked));
         OnPropertyChanged(nameof(Subtitle));
+        OnPropertyChanged(nameof(HeaderSubtitle));
     }
 
     // Zuletzt angezeigter Zustand je Karte bzw. der Detailansicht – nur bei Änderung wird neu gezeichnet.
@@ -206,6 +210,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         Scans.Clear();
         foreach (var s in _history.Scans) Scans.Add(s);
         OnPropertyChanged(nameof(HistoryCountText));
+        OnPropertyChanged(nameof(HeaderSubtitle));
         OnPropertyChanged(nameof(SelectedHistoryText));
     }
 
@@ -213,11 +218,11 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     private void WakeDevice(string? mac, string? name)
     {
-        if (string.IsNullOrEmpty(mac)) { Toast?.Invoke("Keine MAC-Adresse bekannt"); return; }
+        if (string.IsNullOrEmpty(mac)) { Toast?.Invoke(Tx.NoMacKnown); return; }
         var targets = new List<string>();
         if (_scanner.Network is { } net && WakeOnLan.Broadcast(net) is { } b) targets.Add(b);
         bool ok = WakeOnLan.Wake(mac!, targets);
-        Toast?.Invoke(ok ? $"Magic Packet an „{name}“ gesendet ({mac})" : $"Ungültige MAC-Adresse: {mac}");
+        Toast?.Invoke(ok ? Tx.MagicPacketSent(name, mac!) : Tx.InvalidMac(mac!));
     }
 
     public bool IsOnline(KnownDevice k) => _scanner.SortedDevices.Any(d => HistoryStore.KeyFor(d) == k.Key);
@@ -238,8 +243,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
     {
         var path = await FilePicker.SaveAsync("RedScan.json", "JSON", ".json");
         if (path is null) return;
-        try { await File.WriteAllTextAsync(path, JsonSerializer.Serialize(_scanner.SortedDevices, JsonOpts)); Toast?.Invoke("Als JSON gespeichert"); }
-        catch (Exception e) { Toast?.Invoke("Export fehlgeschlagen: " + e.Message); }
+        try { await File.WriteAllTextAsync(path, JsonSerializer.Serialize(_scanner.SortedDevices, JsonOpts)); Toast?.Invoke(Tx.SavedJson); }
+        catch (Exception e) { Toast?.Invoke(Tx.ExportFailed(e.Message)); }
     }
 
     private async void ExportCsv(object? _)
@@ -248,7 +253,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         if (path is null) return;
         static string Esc(string? s) => "\"" + (s ?? "").Replace("\"", "\"\"") + "\"";
         var sb = new StringBuilder();
-        sb.AppendLine("IP;Name;Typ;MAC;Hersteller;Hostname;mDNS;NetBIOS;OS;Latenz ms;Offene Ports;Dienste");
+        sb.AppendLine(Tx.CsvHeader);
         foreach (var d in _scanner.SortedDevices)
             sb.AppendLine(string.Join(";", new[]
             {
@@ -257,8 +262,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
                 string.Join(" ", d.OpenPorts.Select(p => p.Port)),
                 string.Join(", ", d.Services.Select(s => s.TypeLabel))
             }.Select(Esc)));
-        try { await File.WriteAllTextAsync(path, sb.ToString()); Toast?.Invoke("Als CSV gespeichert"); }
-        catch (Exception e) { Toast?.Invoke("Export fehlgeschlagen: " + e.Message); }
+        try { await File.WriteAllTextAsync(path, sb.ToString()); Toast?.Invoke(Tx.SavedCsv); }
+        catch (Exception e) { Toast?.Invoke(Tx.ExportFailed(e.Message)); }
     }
 
     // MARK: Eigenschaften
@@ -270,11 +275,18 @@ public sealed class MainViewModel : INotifyPropertyChanged
         set { if (_selectedDevice != value) { _selectedDevice = value; RebuildSelectedDetails(); OnPropertyChanged(); OnPropertyChanged(nameof(DetailVisible)); } }
     }
 
-    private bool _showHistory;
-    public bool ShowHistory
+    private AppPage _page = AppPage.Devices;
+    public AppPage Page
     {
-        get => _showHistory;
-        set { if (_showHistory != value) { _showHistory = value; OnPropertyChanged(); OnPropertyChanged(nameof(DevicesVisible)); OnPropertyChanged(nameof(HistoryVisible)); OnPropertyChanged(nameof(DetailVisible)); } }
+        get => _page;
+        set
+        {
+            if (_page == value) return;
+            _page = value;
+            foreach (var p in new[] { nameof(Page), nameof(DevicesVisible), nameof(HistoryVisible), nameof(SettingsVisible), nameof(DetailVisible),
+                                      nameof(PageTitle), nameof(HeaderSubtitle), nameof(HeaderToolsVisible) })
+                OnPropertyChanged(p);
+        }
     }
 
     private string? _searchText;
@@ -283,7 +295,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private DeviceKind? _kindFilter;
     public DeviceKind? KindFilter { get => _kindFilter; set { _kindFilter = value; OnPropertyChanged(); Refresh(); } }
 
-    private string _phase = "Bereit";
+    private string _phase = Tx.PhaseReady;
     public string Phase { get => _phase; private set { _phase = value; OnPropertyChanged(); } }
 
     private double _progress;
@@ -292,15 +304,35 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public bool IsScanning => _scanner.IsScanning;
     /// <summary>IPs aller gefundenen Geräte (ohne eigenes Gerät) für das Radar – unabhängig vom Suchfilter.</summary>
     public IReadOnlyList<string> RadarBlips => _scanner.SortedDevices.Select(d => d.Ip).Where(ip => ip != _scanner.Network?.Ip).ToList();
-    public string ScanButtonText => _scanner.IsScanning ? "Scan abbrechen" : "Netzwerk scannen";
+    public string ScanButtonText => _scanner.IsScanning ? Tx.CancelScan : Tx.ScanNetwork;
     public int DeviceCount => _scanner.DeviceCount;
     public int TotalOpenPorts => _scanner.TotalOpenPorts;
     public int TotalServices => _scanner.TotalServices;
     public bool ArpBlocked => _scanner.ArpBlocked;
 
-    public bool DevicesVisible => !ShowHistory;
-    public bool HistoryVisible => ShowHistory;
-    public bool DetailVisible => !ShowHistory && SelectedDevice != null;
+    public bool DevicesVisible => Page == AppPage.Devices;
+    public bool HistoryVisible => Page == AppPage.History;
+    public bool SettingsVisible => Page == AppPage.Settings;
+    public bool DetailVisible => Page == AppPage.Devices && SelectedDevice != null;
+    /// <summary>Suche und Export nur bei Geräten und Verlauf.</summary>
+    public bool HeaderToolsVisible => Page != AppPage.Settings;
+
+    public string PageTitle => Page switch { AppPage.History => Tx.History, AppPage.Settings => Tx.Settings, _ => Tx.Devices };
+    public string HeaderSubtitle => Page switch { AppPage.History => HistoryCountText, AppPage.Settings => Tx.SettingsSubtitle, _ => Subtitle };
+
+    // Sprache
+    public bool IsEnglish => L.Current == AppLanguage.English;
+    public bool IsGerman => L.Current == AppLanguage.German;
+    /// <summary>Nach einem Sprachwechsel: alle Texte neu melden (Phase kommt sprachabhängig aus dem Scanner).</summary>
+    public void RaiseLanguage()
+    {
+        _phase = _scanner.Phase;
+        OnPropertyChanged(string.Empty);
+    }
+
+    // Über RedScan
+    public string AppVersion => typeof(MainViewModel).Assembly.GetName().Version?.ToString(3) ?? "–";
+    public string DataFolder => Path.GetDirectoryName(ThemeSettings.DefaultPath) ?? "";
 
     // Darstellung (Hell/Dunkel)
     public bool IsLightTheme => ThemeService.IsLight;
@@ -315,12 +347,12 @@ public sealed class MainViewModel : INotifyPropertyChanged
     {
         get
         {
-            if (_scanner.DeviceCount == 0) return _scanner.IsScanning ? "Suche läuft …" : "Noch kein Scan durchgeführt";
-            return $"{_scanner.DeviceCount} Geräte · {_scanner.Network?.Cidr}";
+            if (_scanner.DeviceCount == 0) return _scanner.IsScanning ? Tx.Searching : Tx.NoScanYet;
+            return $"{Tx.DeviceCount(_scanner.DeviceCount)} · {_scanner.Network?.Cidr}";
         }
     }
 
-    public string HistoryCountText => $"{_history.Known.Count} bekannte Geräte · {_history.Scans.Count} Scans";
+    public string HistoryCountText => Tx.HistoryCount(_history.Known.Count, _history.Scans.Count);
 
     public string? SelectedOsGuess => SelectedDevice?.OsGuess;
     public string SelectedHistoryText
@@ -330,7 +362,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
             if (SelectedDevice is null) return "";
             var k = _history.KnownFor(SelectedDevice);
             if (k is null) return "";
-            return $"Zuerst {k.FirstSeen:dd.MM.yyyy HH:mm} · zuletzt {k.LastSeen:dd.MM.yyyy HH:mm} · {k.SeenCount}× gesehen";
+            return Tx.HistoryText(k.FirstSeen, k.LastSeen, k.SeenCount);
         }
     }
 
@@ -343,14 +375,14 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public string NetCidr => _scanner.Network?.Cidr ?? "–";
     public string NetGateway => _scanner.Network?.Gateway ?? "–";
     public string NetDns => _scanner.Network != null ? string.Join(", ", _scanner.Network.Dns) : "–";
-    public string NetHosts => _scanner.Network != null ? $"{_scanner.Network.Hosts.Count:N0} Adressen" : "–";
+    public string NetHosts => _scanner.Network != null ? Tx.Addresses(_scanner.Network.Hosts.Count) : "–";
     public string NetNote => _scanner.Network?.Note ?? "";
     public bool HasNote => !string.IsNullOrEmpty(_scanner.Network?.Note);
 
     private void RaiseNetwork()
     {
         foreach (var p in new[] { nameof(NetInterface), nameof(NetSsid), nameof(HasSsid), nameof(NetIp), nameof(NetMac),
-            nameof(NetCidr), nameof(NetGateway), nameof(NetDns), nameof(NetHosts), nameof(NetNote), nameof(HasNote), nameof(Subtitle) })
+            nameof(NetCidr), nameof(NetGateway), nameof(NetDns), nameof(NetHosts), nameof(NetNote), nameof(HasNote), nameof(Subtitle), nameof(HeaderSubtitle) })
             OnPropertyChanged(p);
     }
 

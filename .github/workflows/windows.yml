@@ -3,10 +3,10 @@ name: Windows
 on:
   push:
     branches: [main]
-    paths: ['windows/**', '.github/workflows/windows.yml']
+    paths: ['windows/**', 'Resources/oui.txt', '.github/workflows/windows.yml']
     tags: ['windows-v*']
   pull_request:
-    paths: ['windows/**']
+    paths: ['windows/**', 'Resources/oui.txt']
   workflow_dispatch:
 
 permissions:
@@ -88,7 +88,7 @@ jobs:
           if (!(Test-Path $exe)) { Write-Error "$exe wurde nicht erzeugt."; exit 1 }
           Write-Host ("Installer: {0} ({1:N1} MB)" -f $exe, ((Get-Item $exe).Length / 1MB))
           "exe=$exe" >> $env:GITHUB_OUTPUT
-      - name: Starttest (App dunkel + hell starten, scannen, Screenshots)
+      - name: Starttest (App dunkel + hell, Englisch + Deutsch, scannen, Screenshots)
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force smoke | Out-Null
@@ -144,13 +144,9 @@ jobs:
             $item = $win.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $c)
             if ($item) { $item.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select() } else { Write-Host "Kein Gerät zum Auswählen gefunden" }
           }
-          function Scroll-SidebarEnd($win) {
-            # Seitenleiste ganz nach unten scrollen, damit der DARSTELLUNG-Umschalter sichtbar ist
-            $e = Find-Element $win "Hell" ([System.Windows.Automation.ControlType]::Button)
-            $walker = [System.Windows.Automation.TreeWalker]::ControlViewWalker
-            while ($e -and -not $e.GetCurrentPropertyValue([System.Windows.Automation.AutomationElement]::IsScrollPatternAvailableProperty)) { $e = $walker.GetParent($e) }
-            if (-not $e) { throw "Seitenleiste nicht scrollbar" }
-            $e.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern).SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 100)
+          function Get-Settings {
+            if (Test-Path $settings) { return Get-Content $settings -Raw | ConvertFrom-Json }
+            return $null
           }
           function Test-Log([string]$theme) {
             Write-Host "===== startup.log ($theme) ====="
@@ -162,10 +158,10 @@ jobs:
             if (-not (Select-String -Path $log -Pattern "Fenster-Icon gesetzt" -Quiet)) { Write-Error "Fenster-Icon wurde nicht gesetzt ($theme)."; exit 1 }
             if (-not (Select-String -Path $log -Pattern "Titelleiste angepasst" -Quiet)) { Write-Error "Dunkle Titelleiste wurde nicht gesetzt ($theme)."; exit 1 }
           }
-          function Start-ThemeRun([string]$theme) {
+          function Start-ThemeRun([string]$theme, [string[]]$extra = @()) {
             Remove-Item $log -ErrorAction SilentlyContinue
             $dump = Join-Path $PWD "smoke\scan-$theme.json"
-            $p = Start-Process -FilePath "publish\RedScan.exe" -ArgumentList "--theme",$theme,"--autoscan","--target",$target,"--dump","`"$dump`"","--no-dialogs" -PassThru
+            $p = Start-Process -FilePath "publish\RedScan.exe" -ArgumentList (@("--theme",$theme,"--autoscan","--target",$target,"--dump","`"$dump`"","--no-dialogs") + $extra) -PassThru
             $null = $p.Handle
             $alive = $true
             for ($i = 0; $i -lt 120; $i++) {
@@ -196,31 +192,40 @@ jobs:
             Test-Log $theme
           }
 
-          # ---- 1) Hell (--theme light): darf den gespeicherten Wert NICHT ändern ----
+          # ---- 1) Hell (--theme light), Standardsprache Englisch: darf settings.json NICHT anlegen ----
           $p = Start-ThemeRun "light"
           $win = Get-AppWindow $p
           Show-Details $p $win; Start-Sleep -Seconds 2; Save-Screen "screenshot-light.png"
-          Scroll-SidebarEnd $win; Start-Sleep -Seconds 1; Save-Screen "screenshot-light-unten.png"
+          Invoke-AppButton $win "Settings"; Start-Sleep -Seconds 2; Save-Screen "screenshot-light-einstellungen.png"
           Stop-ThemeRun $p "light"
           if (-not (Select-String -Path $log -Pattern "Darstellung: hell \(Kommandozeile\)" -Quiet)) { Write-Error "--theme light wurde nicht übernommen."; exit 1 }
+          if (-not (Select-String -Path $log -Pattern "Sprache: en$" -Quiet)) { Write-Error "Standardsprache ist nicht Englisch."; exit 1 }
           if (Test-Path $settings) { Get-Content $settings; Write-Error "--theme hat settings.json verändert."; exit 1 }
 
-          # ---- 2) Dunkel (--theme dark) + Live-Umschalten auf Hell ----
-          $p = Start-ThemeRun "dark"
+          # ---- 2) Dunkel (--theme dark) auf Deutsch (--lang de), Live-Umschalten auf Hell und dann auf Englisch ----
+          $p = Start-ThemeRun "dark" @("--lang", "de")
           Copy-Item "smoke\screenshot-ende-dark.png" "smoke\screenshot-ende.png"
           $win = Get-AppWindow $p
           Show-Details $p $win; Start-Sleep -Seconds 2; Save-Screen "screenshot-dark.png"
-          Scroll-SidebarEnd $win; Start-Sleep -Seconds 1; Save-Screen "screenshot-dark-unten.png"
+          Invoke-AppButton $win "Einstellungen"; Start-Sleep -Seconds 2; Save-Screen "screenshot-dark-einstellungen.png"
+          if (Test-Path $settings) { Get-Content $settings; Write-Error "--lang hat settings.json verändert."; exit 1 }
           Invoke-AppButton $win "Hell"; Start-Sleep -Seconds 2; Save-Screen "screenshot-umgeschaltet-hell.png"
+          Invoke-AppButton $win "English"; Start-Sleep -Seconds 3; Save-Screen "screenshot-umgeschaltet-englisch.png"
+          # Nach dem Neuaufbau müssen die Elemente englisch heißen (Seite Einstellungen bleibt offen)
+          $null = Find-Element $win "Dark" ([System.Windows.Automation.ControlType]::Button)
           Stop-ThemeRun $p "dark"
           if (-not (Select-String -Path $log -Pattern "Darstellung: dunkel \(Kommandozeile\)" -Quiet)) { Write-Error "--theme dark wurde nicht übernommen."; exit 1 }
+          if (-not (Select-String -Path $log -Pattern "Sprache: de \(Kommandozeile\)" -Quiet)) { Write-Error "--lang de wurde nicht übernommen."; exit 1 }
           if (-not (Select-String -Path $log -Pattern "Darstellung gewechselt: hell" -Quiet)) { Write-Error "Umschalten auf Hell hat nicht funktioniert."; exit 1 }
-          if (-not (Test-Path $settings)) { Write-Error "settings.json wurde beim Umschalten nicht gespeichert."; exit 1 }
-          $saved = Get-Content $settings -Raw | ConvertFrom-Json
+          if (-not (Select-String -Path $log -Pattern "Sprache gewechselt: en" -Quiet)) { Write-Error "Umschalten auf Englisch hat nicht funktioniert."; exit 1 }
+          if (-not (Select-String -Path $log -Pattern "Oberfläche in neuer Sprache aufgebaut" -Quiet)) { Write-Error "Oberfläche wurde nach dem Sprachwechsel nicht neu aufgebaut."; exit 1 }
+          $saved = Get-Settings
+          if (-not $saved) { Write-Error "settings.json wurde beim Umschalten nicht gespeichert."; exit 1 }
           Write-Host "settings.json: $(Get-Content $settings -Raw)"
           if ($saved.theme -ne "light") { Write-Error "settings.json enthält nicht theme=light."; exit 1 }
+          if ($saved.language -ne "en") { Write-Error "settings.json enthält nicht language=en."; exit 1 }
 
-          # ---- 3) Neustart ohne --theme: gespeicherte Wahl (Hell) wird wiederhergestellt ----
+          # ---- 3) Neustart ohne Argumente: gespeicherte Wahl (Hell, Englisch) wird wiederhergestellt; zurück auf Dunkel + Deutsch ----
           Remove-Item $log -ErrorAction SilentlyContinue
           $p = Start-Process -FilePath "publish\RedScan.exe" -ArgumentList "--no-dialogs" -PassThru
           $null = $p.Handle
@@ -228,16 +233,23 @@ jobs:
           if ($p.HasExited) { Write-Error "App (gespeichert) hat sich beendet."; exit 1 }
           $win = Get-AppWindow $p
           Save-Screen "screenshot-gespeichert-hell.png"
-          Invoke-AppButton $win "Dunkel"; Start-Sleep -Seconds 2
-          Save-Screen "screenshot-zurueck-dunkel.png"
+          Invoke-AppButton $win "Settings"; Start-Sleep -Seconds 1
+          Invoke-AppButton $win "Dark"; Start-Sleep -Seconds 2
+          Invoke-AppButton $win "Deutsch"; Start-Sleep -Seconds 3
+          Save-Screen "screenshot-zurueck-dunkel-deutsch.png"
+          $null = Find-Element $win "Dunkel" ([System.Windows.Automation.ControlType]::Button)
           Stop-ThemeRun $p "gespeichert"
           if (-not (Select-String -Path $log -Pattern "Darstellung: hell$" -Quiet)) { Write-Error "Gespeicherte Darstellung (hell) wurde nicht wiederhergestellt."; exit 1 }
-          if ((Get-Content $settings -Raw | ConvertFrom-Json).theme -ne "dark") { Write-Error "Zurückschalten auf Dunkel wurde nicht gespeichert."; exit 1 }
+          if (-not (Select-String -Path $log -Pattern "Sprache: en$" -Quiet)) { Write-Error "Gespeicherte Sprache (en) wurde nicht wiederhergestellt."; exit 1 }
+          $saved = Get-Settings
+          if ($saved.theme -ne "dark") { Write-Error "Zurückschalten auf Dunkel wurde nicht gespeichert."; exit 1 }
+          if ($saved.language -ne "de") { Write-Error "Umschalten auf Deutsch wurde nicht gespeichert."; exit 1 }
+          Remove-Item $settings -ErrorAction SilentlyContinue
 
           Write-Host "===== Windows-Ereignisprotokoll (Fehler) ====="
           Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = $start } -ErrorAction SilentlyContinue |
             Where-Object { $_.Level -le 2 } | Format-List TimeCreated, ProviderName, Id, Message | Out-String -Width 300 | Tee-Object smoke\events.txt
-          Write-Host "Starttest bestanden: App läuft und hat gescannt (dunkel + hell), Umschalten und Speichern funktionieren."
+          Write-Host "Starttest bestanden: App läuft und hat gescannt (dunkel + hell, Englisch + Deutsch), Umschalten und Speichern funktionieren."
       - name: Installertest (installieren, starten, Update, deinstallieren)
         shell: pwsh
         run: |
@@ -332,17 +344,17 @@ jobs:
           files: |
             ${{ steps.setup.outputs.exe }}
             ${{ steps.pack.outputs.zip }}
-          name: RedScan für Windows ${{ github.ref_name }}
+          name: RedScan for Windows ${{ steps.version.outputs.version }}
           body: |
-            Windows-Version von RedScan (C#/.NET, WinUI). Von GitHub Actions auf echtem Windows gebaut und getestet.
+            Network scanner for Windows (C#/.NET, WinUI 3) – English (default) and German, Settings tab for language and appearance.
+            Built and tested on real Windows by GitHub Actions.
 
-            **Installation:** `RedScan-Setup-${{ steps.version.outputs.version }}.exe` herunterladen und ausführen.
-            Der Installer legt RedScan unter `C:\Program Files\RedScan` ab, erstellt einen Startmenü-Eintrag
-            (optional eine Desktop-Verknüpfung) und trägt die App unter „Apps & Features“ ein (dort auch deinstallierbar).
-            Eine ältere Installation wird dabei automatisch aktualisiert. Die App ist self-contained (kein .NET nötig).
-            Installer und App sind nicht signiert: Zeigt SmartScreen eine Warnung, „Weitere Informationen → Trotzdem ausführen“ wählen.
+            **Install:** download and run `RedScan-Setup-${{ steps.version.outputs.version }}.exe`.
+            The installer puts RedScan into `C:\Program Files\RedScan`, adds a Start menu entry (desktop shortcut optional)
+            and registers the app under "Installed apps" (uninstall from there). An older installation is updated in place.
+            The app is self-contained (no .NET needed). Installer and app are not signed: if SmartScreen warns,
+            choose "More info → Run anyway".
 
-            Ohne Installation: `RedScan-Windows.zip` entpacken und `RedScan.exe` starten (portable).
+            **Portable:** extract `RedScan-Windows.zip` and start `RedScan.exe`.
 
-            Die macOS-Version findest du in den übrigen Releases (Tags `v*`).
-            Scanne nur Netzwerke, für die du eine Erlaubnis hast.
+            Only scan networks you own or are allowed to scan.

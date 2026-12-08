@@ -11,22 +11,22 @@ public static class DeviceKindInfo
 {
     public static string Label(this DeviceKind k) => k switch
     {
-        DeviceKind.ThisPc => "Dieser PC",
+        DeviceKind.ThisPc => L.T("This PC", "Dieser PC"),
         DeviceKind.Router => "Router / AP",
         DeviceKind.Computer => "Computer",
         DeviceKind.Laptop => "Laptop",
         DeviceKind.Phone => "Smartphone",
         DeviceKind.Tablet => "Tablet",
         DeviceKind.Tv => "TV / Streaming",
-        DeviceKind.Speaker => "Lautsprecher",
-        DeviceKind.Printer => "Drucker",
-        DeviceKind.Nas => "NAS / Speicher",
-        DeviceKind.Camera => "Kamera",
+        DeviceKind.Speaker => L.T("Speaker", "Lautsprecher"),
+        DeviceKind.Printer => L.T("Printer", "Drucker"),
+        DeviceKind.Nas => L.T("NAS / Storage", "NAS / Speicher"),
+        DeviceKind.Camera => L.T("Camera", "Kamera"),
         DeviceKind.Iot => "Smart Home / IoT",
-        DeviceKind.Console => "Spielkonsole",
+        DeviceKind.Console => L.T("Game console", "Spielkonsole"),
         DeviceKind.Server => "Server",
         DeviceKind.Watch => "Watch",
-        _ => "Unbekannt"
+        _ => L.T("Unknown", "Unbekannt")
     };
 
     /// <summary>Segoe-MDL2/Fluent-Symbol-Glyph (für die WinUI-Oberfläche).</summary>
@@ -56,6 +56,9 @@ public class OpenPort
     public int Port { get; set; }
     public string Service { get; set; } = "";
     public string? Banner { get; set; }
+
+    /// <summary>Dienstname in der aktuellen Sprache (Service wird beim Scan gespeichert und bleibt so im Export).</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public string ServiceLabel => Probes.Ports.Label(Port);
 
     public string PortText => Port.ToString();
     public bool HasBanner => !string.IsNullOrEmpty(Banner);
@@ -133,8 +136,8 @@ public class Device : INotifyPropertyChanged
 
     public uint IpSortKey => IPv4.ToUInt32(Ip) ?? 0;
 
-    public string VendorDisplay => Vendor ?? (RandomizedMac ? "Private (zufällige) MAC" : "Hersteller unbekannt");
-    public string PortCountText => $"{OpenPorts.Count} Ports";
+    public string VendorDisplay => Vendor ?? (RandomizedMac ? Tx.PrivateMac : Tx.VendorUnknown);
+    public string PortCountText => Tx.PortCount(OpenPorts.Count);
     public string LatencyText => LatencyMs is null ? "" : LatencyMs < 1 ? "<1 ms" : $"{Math.Round(LatencyMs.Value)} ms";
 
     public static string? ComputerName { get; set; }
@@ -158,7 +161,7 @@ public class Device : INotifyPropertyChanged
             if (!string.IsNullOrEmpty(NetbiosName)) return NetbiosName!;
             if (Services.Count > 0) return Services[0].Txt.GetValueOrDefault("fn") ?? Services[0].Name;
             if (!string.IsNullOrEmpty(Hostname)) return Hostname!;
-            if (!string.IsNullOrEmpty(Vendor)) return $"{Vendor!.Split(',', '.')[0]}-Gerät";
+            if (!string.IsNullOrEmpty(Vendor)) return L.T($"{Vendor!.Split(',', '.')[0]} device", $"{Vendor!.Split(',', '.')[0]}-Gerät");
             return Ip;
         }
     }
@@ -181,14 +184,14 @@ public class Device : INotifyPropertyChanged
         get
         {
             var blob = SearchBlob;
-            if (IsSelf) return OperatingSystem.IsLinux() ? "Linux (dieser PC)" : OperatingSystem.IsMacOS() ? "macOS (dieser Mac)" : "Windows (dieser PC)";
+            if (IsSelf) return OperatingSystem.IsLinux() ? L.T("Linux (this PC)", "Linux (dieser PC)") : OperatingSystem.IsMacOS() ? L.T("macOS (this Mac)", "macOS (dieser Mac)") : L.T("Windows (this PC)", "Windows (dieser PC)");
             if (Model != null)
             {
                 var m = Model.ToLowerInvariant();
                 if (m.StartsWith("iphone")) return "iOS";
                 if (m.StartsWith("ipad")) return "iPadOS";
                 if (m.StartsWith("appletv")) return "tvOS";
-                if (m.StartsWith("audioaccessory")) return "HomePod-Software";
+                if (m.StartsWith("audioaccessory")) return L.T("HomePod software", "HomePod-Software");
                 if (m.Contains("macbook") || m.StartsWith("imac") || m.StartsWith("mac")) return "macOS";
                 if (m.StartsWith("watch")) return "watchOS";
             }
@@ -204,7 +207,7 @@ public class Device : INotifyPropertyChanged
             if (OpenPorts.Any(p => p.Port == 62078)) return "iOS / iPadOS";
             if (Ttl is int ttl)
             {
-                if (ttl > 128) return "Netzwerk-OS (Router/Switch)";
+                if (ttl > 128) return L.T("Network OS (router/switch)", "Netzwerk-OS (Router/Switch)");
                 if (ttl > 64) return $"Windows (TTL {ttl})";
                 if (Vendor?.ToLowerInvariant().Contains("apple") ?? false) return "Apple (iOS/macOS)";
                 return $"Linux / Unix / Android (TTL {ttl})";
@@ -226,5 +229,8 @@ public class NetworkInfo
     public string? Ssid { get; set; }
     public string Cidr { get; set; } = "";
     public List<string> Hosts { get; set; } = new();
-    public string? Note { get; set; }
+
+    /// <summary>Hinweis zum Netz (zu groß, ungültiges Ziel …) – wird bei jedem Abruf in der aktuellen Sprache erzeugt.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public Func<string>? NoteText { get; set; }
+    public string? Note => NoteText?.Invoke();
 }

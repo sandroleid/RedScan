@@ -1,14 +1,17 @@
 using Microsoft.UI.Xaml;
+using RedScan.Core;
 using Windows.UI;
 
 namespace RedScan.App;
 
 public sealed partial class MainWindow : Window
 {
+    private readonly MainViewModel _vm;
+
     public MainWindow()
     {
         InitializeComponent();
-        Title = "RedScan – Netzwerk-Scanner";
+        Title = Tx.WindowTitle;
         try { AppWindow.Resize(new Windows.Graphics.SizeInt32(1400, 880)); } catch { }
 
         // Darstellung (Hell/Dunkel) am Wurzelelement – alle ThemeResources folgen sofort
@@ -27,6 +30,12 @@ public sealed partial class MainWindow : Window
         ThemeService.Changed += OnThemeChanged;
         Closed += (_, _) => ThemeService.Changed -= OnThemeChanged;
 
+        // Oberfläche: der Zustand (Scan, Auswahl, Seite) liegt im MainViewModel und überlebt den Neuaufbau beim Sprachwechsel
+        _vm = new MainViewModel();
+        RootHost.Child = new RootView(_vm);
+        L.Changed += OnLanguageChanged;
+        Closed += (_, _) => L.Changed -= OnLanguageChanged;
+
         // Unverpackte WinUI-Apps übernehmen das EXE-Icon nicht automatisch für Fenster und Taskleiste.
         var icon = Path.Combine(AppContext.BaseDirectory, "Assets", "RedScan.ico");
         if (File.Exists(icon))
@@ -38,6 +47,19 @@ public sealed partial class MainWindow : Window
         {
             App.Log("FEHLER: Icon-Datei fehlt: " + icon);
         }
+    }
+
+    /// <summary>Alle Texte stehen als einmalige x:Bind-Bindungen in RootView – nach einem Sprachwechsel neu aufbauen.</summary>
+    private void OnLanguageChanged()
+    {
+        // Erst nach dem Klick-Ereignis tauschen, das den Wechsel ausgelöst hat
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            Title = Tx.WindowTitle;
+            _vm.RaiseLanguage();
+            RootHost.Child = new RootView(_vm);
+            App.Log("Oberfläche in neuer Sprache aufgebaut");
+        });
     }
 
     private void OnThemeChanged()

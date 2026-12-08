@@ -41,10 +41,11 @@ jobs:
           swift --version
           ./build.sh
 
-      - name: Starttest (Scan + Screenshots dunkel/hell)
+      - name: Starttest (Scan + Screenshots dunkel/hell, Englisch/Deutsch)
         run: |
           mkdir -p smoke
           defaults delete "$DOMAIN" appearance 2>/dev/null || true
+          defaults delete "$DOMAIN" language 2>/dev/null || true
           iface=$(route -n get default 2>/dev/null | awk '/interface:/{print $2}')
           ip=$(ipconfig getifaddr "${iface:-en0}" || true)
           target="${ip%.*}.0/24"
@@ -84,7 +85,7 @@ jobs:
             [[ -n "$pid" ]] || { echo "::error::App ($name) läuft nicht"; cat "$log"; return 1; }
             rc=0
             shot BEREIT-OBEN "smoke/screenshot-$name.png" || rc=1
-            [[ $rc == 0 ]] && { shot BEREIT-UNTEN "smoke/screenshot-$name-unten.png" || rc=1; }
+            [[ $rc == 0 ]] && { shot BEREIT-EINSTELLUNGEN "smoke/screenshot-$name-einstellungen.png" || rc=1; }
             kill $pid 2>/dev/null || true
             for i in 1 2 3 4 5; do kill -0 $pid 2>/dev/null || break; sleep 1; done
             echo "===== App-Log ($name) ====="; cat "$log"
@@ -95,9 +96,11 @@ jobs:
           # Aufwärm-Start ohne Scan (erste GUI-Starts auf frischen Runnern gehen manchmal ins Leere)
           run_app probe --theme dark || true
 
+          # Hell: Standardsprache (Englisch), Dunkel: --lang de (nur für diesen Start)
           for theme in dark light; do
             dump="$PWD/smoke/scan-$theme.json"
-            run_app "$theme" --autoscan --target "$target" --dump "$dump" --theme "$theme" || fail=1
+            lang=(); [[ $theme == dark ]] && lang=(--lang de)
+            run_app "$theme" --autoscan --target "$target" --dump "$dump" --theme "$theme" "${lang[@]}" || fail=1
             if [[ -f "$dump" ]]; then
               echo "Scan ($theme): $(jq length "$dump") Geräte"
               jq -r '.[] | "\(.ip)  \(.mac // "-")  \(.vendor // "-")  \(.kind)"' "$dump" || true
@@ -106,18 +109,26 @@ jobs:
             fi
             # --theme darf die gespeicherte Wahl nicht verändern
             if defaults read "$DOMAIN" appearance 2>/dev/null; then echo "::error::--theme $theme hat UserDefaults geändert"; fail=1; fi
+            if defaults read "$DOMAIN" language 2>/dev/null; then echo "::error::--lang hat UserDefaults geändert"; fail=1; fi
           done
+          grep -q "Sprache en" smoke/app-light.log || { echo "::error::Standardsprache ist nicht Englisch"; fail=1; }
+          grep -q "Sprache de" smoke/app-dark.log || { echo "::error::--lang de wurde nicht übernommen"; fail=1; }
 
-          # Live-Umschalten wie per Klick: Start dunkel, dann auf hell -> muss gespeichert werden
-          run_app switched --theme dark --switch-appearance light || fail=1
+          # Live-Umschalten wie per Klick: Start dunkel/Englisch, dann hell/Deutsch -> muss gespeichert werden
+          run_app switched --theme dark --switch-appearance light --switch-language de || fail=1
           stored=$(defaults read "$DOMAIN" appearance 2>/dev/null || echo "-")
           echo "Gespeichert nach Live-Umschalten: $stored"
           [[ "$stored" == "light" ]] || { echo "::error::Umschalten wurde nicht gespeichert"; fail=1; }
           grep -q "Darstellung live umgeschaltet: light" smoke/app-switched.log || { echo "::error::Live-Umschalten nicht im Log"; fail=1; }
+          storedLang=$(defaults read "$DOMAIN" language 2>/dev/null || echo "-")
+          echo "Gespeicherte Sprache nach Live-Umschalten: $storedLang"
+          [[ "$storedLang" == "de" ]] || { echo "::error::Sprachwechsel wurde nicht gespeichert"; fail=1; }
+          grep -q "Sprache live umgeschaltet: de" smoke/app-switched.log || { echo "::error::Sprachwechsel nicht im Log"; fail=1; }
+          defaults delete "$DOMAIN" language 2>/dev/null || true
 
           exit $fail
 
-      - name: Speicherung der Darstellung prüfen
+      - name: Speicherung von Darstellung und Sprache prüfen
         run: |
           check() { # $1 = erwartete Ausgabe, Rest = Argumente
             want=$1; shift
@@ -134,6 +145,22 @@ jobs:
           defaults write "$DOMAIN" appearance kaputt
           check "appearance=dark stored=kaputt"                  # ungültig -> dunkel
           defaults delete "$DOMAIN" appearance
+
+          checkLang() { # $1 = erwartete Ausgabe, Rest = Argumente
+            want=$1; shift
+            got=$(perl -e 'alarm 30; exec @ARGV' "$BIN" --print-language "$@" | tail -1)
+            echo "Argumente: ${*:-(keine)} -> $got"
+            [[ "$got" == "$want" ]] || { echo "::error::Erwartet '$want', erhalten '$got'"; exit 1; }
+          }
+          defaults delete "$DOMAIN" language 2>/dev/null || true
+          checkLang "language=en stored=-"                       # Standard: Englisch
+          checkLang "language=de stored=-" --lang de             # Override ohne Speichern
+          defaults write "$DOMAIN" language de
+          checkLang "language=de stored=de"                      # gespeicherte Wahl wird wiederhergestellt
+          checkLang "language=en stored=de" --lang en            # Override schlägt gespeicherte Wahl
+          defaults write "$DOMAIN" language kaputt
+          checkLang "language=en stored=kaputt"                  # ungültig -> Englisch
+          defaults delete "$DOMAIN" language
 
       - name: App packen
         run: ditto -c -k --keepParent "$APP" "${{ steps.ver.outputs.zip }}"
@@ -157,6 +184,12 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: ${{ steps.ver.outputs.zip }}
-          name: RedScan-macOS ${{ steps.ver.outputs.version }}
+          name: RedScan for macOS ${{ steps.ver.outputs.version }}
           body: |
-            Light & Dark Mode hinzugefügt
+            Network scanner for macOS (Swift/SwiftUI, Apple Silicon, macOS 14+) – English (default) and German, Settings tab (⌘,) for language and appearance.
+
+            **Install:** download `${{ steps.ver.outputs.zip }}`, unzip it and move `RedScan.app` to Applications.
+            The app is not notarized: on first launch right-click → Open, or run `xattr -dr com.apple.quarantine /Applications/RedScan.app`.
+            Allow access to the local network on the first scan.
+
+            Only scan networks you own or are allowed to scan.

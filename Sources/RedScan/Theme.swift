@@ -126,6 +126,43 @@ struct Pill: View {
     }
 }
 
+/// Segment im Stil der Tabs (aktiv = roter Verlauf mit weißer Schrift) – Sprache und Darstellung in den Einstellungen.
+struct SegmentLabel: View {
+    let title: String
+    var icon: String? = nil
+    var code: String? = nil
+    let active: Bool
+
+    var body: some View {
+        HStack(spacing: code == nil ? 6 : 7) {
+            if let icon { Image(systemName: icon).font(.system(size: 11)) }
+            if let code { Text(code).font(.system(size: 9.5, weight: .bold)).opacity(0.75) }
+            Text(title).font(.system(size: 12, weight: .semibold))
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 7)
+        .foregroundStyle(active ? Color.white : Theme.dim)
+        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(active ? AnyShapeStyle(Theme.gradient) : AnyShapeStyle(Color.clear)))
+        .contentShape(Rectangle())
+    }
+}
+
+extension View {
+    /// Vertiefte Leiste um Segmente bzw. Tabs.
+    func segmentContainer() -> some View {
+        padding(4)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.inset))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Theme.stroke))
+    }
+
+    /// Karte (Seitenleiste, Einstellungen).
+    func cardStyle() -> some View {
+        padding(14)
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.card))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Theme.stroke))
+    }
+}
+
 struct KindIcon: View {
     let kind: DeviceKind
     var size: CGFloat = 40

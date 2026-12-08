@@ -78,7 +78,7 @@ enum Classifier {
         let map: [(String, String)] = [
             ("macbookpro", "MacBook Pro"), ("macbookair", "MacBook Air"), ("macbook", "MacBook"), ("imac", "iMac"),
             ("macmini", "Mac mini"), ("macpro", "Mac Pro"), ("mac1", "Mac (Apple Silicon)"), ("mac", "Mac"), ("iphone", "iPhone"), ("ipad", "iPad"),
-            ("appletv", "Apple TV"), ("audioaccessory1", "HomePod"), ("audioaccessory5", "HomePod mini"), ("audioaccessory6", "HomePod (2. Gen.)"),
+            ("appletv", "Apple TV"), ("audioaccessory1", "HomePod"), ("audioaccessory5", "HomePod mini"), ("audioaccessory6", tr("HomePod (2nd gen)", "HomePod (2. Gen.)")),
             ("audioaccessory", "HomePod"), ("watch", "Apple Watch"),
         ]
         for (k, v) in map where l.hasPrefix(k) { return "\(v) (\(m))" }
