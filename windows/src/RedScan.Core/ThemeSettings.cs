@@ -10,7 +10,7 @@ public enum AppTheme { Dark, Light }
 public static class ThemeSettings
 {
     public static string DefaultPath { get; } =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RedScan", "settings.json");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create), "RedScan", "settings.json");
 
     public static string ToKey(AppTheme theme) => theme == AppTheme.Light ? "light" : "dark";
 

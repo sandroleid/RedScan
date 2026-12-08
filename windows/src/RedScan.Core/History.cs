@@ -70,7 +70,7 @@ public sealed class HistoryStore
     public HistoryStore(string? path = null)
     {
         var dir = path != null ? Path.GetDirectoryName(path)!
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RedScan");
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create), "RedScan");
         Directory.CreateDirectory(dir);
         _path = path ?? Path.Combine(dir, "history.json");
         Load();

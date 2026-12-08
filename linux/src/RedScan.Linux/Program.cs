@@ -61,7 +61,7 @@ public static class Program
 public static class Log
 {
     public static string Path { get; } = System.IO.Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RedScan", "startup.log");
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create), "RedScan", "startup.log");
 
     private static readonly object Lock = new();
 
