@@ -161,7 +161,7 @@ public static class Tx
     // Gerätekarten
     public static string VendorUnknown => L.T("Unknown vendor", "Hersteller unbekannt");
     public static string PrivateMac => L.T("Private (random) MAC", "Private (zufällige) MAC");
-    public static string PortCount(int n) => L.T(n == 1 ? "1 port" : $"{n} ports", $"{n} Ports");
+    public static string PortCount(int n) => L.T(n == 1 ? "1 port" : $"{n} ports", n == 1 ? "1 Port" : $"{n} Ports");
 
     // Verlauf
     public static string Wake => L.T("Wake", "Aufwecken");
