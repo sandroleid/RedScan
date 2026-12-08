@@ -3,10 +3,10 @@ name: Windows
 on:
   push:
     branches: [main]
-    paths: ['windows/**', '.github/workflows/windows.yml']
+    paths: ['windows/**', 'Resources/oui.txt', '.github/workflows/windows.yml']
     tags: ['windows-v*']
   pull_request:
-    paths: ['windows/**']
+    paths: ['windows/**', 'Resources/oui.txt']
   workflow_dispatch:
 
 permissions:

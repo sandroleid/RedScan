@@ -91,5 +91,5 @@ Port-Scans fremder Netze können verboten sein und gegen Nutzungsbedingungen ver
 ## Lizenz
 
 [GNU General Public License v3.0](LICENSE).
-Die Hersteller-Datenbank (`src/RedScan.Core/Resources/oui.txt`) wurde aus der
+Die Hersteller-Datenbank (`../Resources/oui.txt`, wird in `RedScan.Core` eingebettet) wurde aus der
 [Wireshark](https://www.wireshark.org)-Datei `manuf` erzeugt (GPL-2.0-or-later, basierend auf den IEEE-Registern).

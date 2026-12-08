@@ -5,7 +5,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/sandroleid/RedScan/releases"><img alt="Releases" src="https://img.shields.io/github/v/release/sandroleid/RedScan?label=Release&color=E82230"></a>
+  <a href="https://github.com/sandroleid/RedScan/releases/tag/v1.0.3"><img alt="macOS-Release" src="https://img.shields.io/github/v/release/sandroleid/RedScan?filter=v*&label=macOS&color=E82230"></a>
+  <a href="https://github.com/sandroleid/RedScan/releases/tag/windows-v1.0.6"><img alt="Windows-Release" src="https://img.shields.io/github/v/release/sandroleid/RedScan?filter=windows-v*&label=Windows&color=E82230"></a>
+  <a href="https://github.com/sandroleid/RedScan/releases/tag/linux-v1.0.0"><img alt="Linux-Release" src="https://img.shields.io/github/v/release/sandroleid/RedScan?filter=linux-v*&label=Linux&color=E82230"></a>
+  <br>
   <img alt="macOS" src="https://img.shields.io/badge/macOS-14%2B-1D1012?logo=apple">
   <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%7C%2011-1D1012?logo=windows">
   <img alt="Linux" src="https://img.shields.io/badge/Linux-Fedora%20%7C%20Arch-1D1012?logo=linux&logoColor=white">
@@ -197,8 +200,9 @@ tar.gz, testet Installation und Start unter Fedora und Arch und erstellt bei ein
 ```sh
 curl -sSLo /tmp/manuf https://www.wireshark.org/download/automated/data/manuf
 python3 Tools/make_oui.py /tmp/manuf Resources/oui.txt
-cp Resources/oui.txt windows/src/RedScan.Core/Resources/oui.txt
 ```
+
+`Resources/oui.txt` ist die einzige Kopie: Die macOS-App bündelt sie, `RedScan.Core` (Windows und Linux) bettet sie beim Bauen ein.
 
 ## Projektstruktur
 
@@ -214,7 +218,7 @@ Sources/RedScan/            macOS-App (Swift/SwiftUI)
   Classifier.swift          Gerätetyp-Heuristik
   History.swift             Verlauf und Wake-on-LAN
   *View.swift, Theme        Oberfläche
-Resources/                  Info.plist, Icon, Hersteller-Datenbank (macOS)
+Resources/                  Info.plist, Icon, Hersteller-Datenbank (alle Plattformen)
 Tools/                      Icon-Generator, Konverter für die Hersteller-DB
 build.sh                    Baut RedScan.app
 
@@ -230,6 +234,7 @@ linux/                      Linux-App (C#/.NET, GTK 4 / libadwaita), nutzt RedSc
   packaging/                Desktop-Datei, Metainfo, Icons, RPM-Spec, PKGBUILD
   ci/                       Paketbau und Installationstests (Fedora, Arch)
 
+.github/workflows/macos.yml     Build, Starttest und Release der macOS-Version
 .github/workflows/windows.yml   Test, Build und Release der Windows-Version
 .github/workflows/linux.yml     Test, Pakete, Installationstests und Release der Linux-Version
 ```
@@ -242,5 +247,5 @@ Port-Scans fremder Netze können verboten sein und gegen Nutzungsbedingungen (z.
 ## Lizenz
 
 [GNU General Public License v3.0](LICENSE).
-Die Hersteller-Datenbank (`Resources/oui.txt` und `windows/src/RedScan.Core/Resources/oui.txt`) wurde aus der
+Die Hersteller-Datenbank (`Resources/oui.txt`) wurde aus der
 [Wireshark](https://www.wireshark.org)-Datei `manuf` erzeugt (GPL-2.0-or-later), die auf den öffentlichen IEEE-Registern basiert.
