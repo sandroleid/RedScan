@@ -70,7 +70,19 @@ public static class LanguageSettings
         return null;
     }
 
-    public static AppLanguage Load(string path) => Parse(SettingsFile.Read(path, Key)) ?? AppLanguage.English;
+    public static AppLanguage Load(string path) => LoadSaved(path) ?? AppLanguage.English;
+
+    /// <summary>In settings.json gespeicherte Sprache; null, wenn der Nutzer (noch) keine gewählt hat.</summary>
+    public static AppLanguage? LoadSaved(string path) => Parse(SettingsFile.Read(path, Key));
+
+    /// <summary>
+    /// Startsprache: Kommandozeile, sonst in der App gewählte Sprache, sonst die beim Installieren gewählte, sonst Englisch.
+    /// </summary>
+    public static (AppLanguage Language, string Source) Resolve(AppLanguage? fromArgs, AppLanguage? saved, AppLanguage? installer) =>
+        fromArgs is { } a ? (a, "Kommandozeile")
+        : saved is { } s ? (s, "Einstellungen")
+        : installer is { } i ? (i, "Installer")
+        : (AppLanguage.English, "Standard");
 
     /// <summary>Speichert die Sprache; andere Einträge in settings.json bleiben erhalten.</summary>
     public static void Save(string path, AppLanguage language) => SettingsFile.Write(path, Key, ToKey(language));

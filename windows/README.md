@@ -66,8 +66,8 @@ Installer (requires [Inno Setup](https://jrsoftware.org/isinfo.php) 6.3 or later
 
 ```powershell
 # PublishDir = output folder of /t:Publish (contains RedScan.exe); otherwise the version is read from RedScan.exe
-ISCC.exe /DPublishDir=C:\path\to\publish /DAppVersion=1.1.0 windows\installer\RedScan.iss
-# -> dist\RedScan-Setup-1.1.0.exe
+ISCC.exe /DPublishDir=C:\path\to\publish /DAppVersion=1.1.1 windows\installer\RedScan.iss
+# -> dist\RedScan-Setup-1.1.1.exe
 ```
 
 The GitHub Actions pipeline (`.github/workflows/windows.yml`) runs all of this for every push that touches

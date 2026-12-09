@@ -263,8 +263,12 @@ jobs:
           $deskLnk = Join-Path $env:PUBLIC "Desktop\RedScan.lnk"
           $log = Join-Path $env:LOCALAPPDATA "RedScan\startup.log"
 
-          function Invoke-Setup([string]$logName) {
-            $p = Start-Process -FilePath $setup -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/TASKS=desktopicon","/LOG=`"$PWD\smoke\$logName`"" -Wait -PassThru
+          $langKey = "HKLM:\SOFTWARE\RedScan"
+          $settings = Join-Path $env:LOCALAPPDATA "RedScan\settings.json"
+          Remove-Item $settings -ErrorAction SilentlyContinue
+
+          function Invoke-Setup([string]$logName, [string]$lang) {
+            $p = Start-Process -FilePath $setup -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/TASKS=desktopicon","/LANG=$lang","/LOG=`"$PWD\smoke\$logName`"" -Wait -PassThru
             if ($p.ExitCode -ne 0) { Get-Content "smoke\$logName" -ErrorAction SilentlyContinue; Write-Error "Setup ($logName) ExitCode $($p.ExitCode)"; exit 1 }
           }
           function Test-Installed([string]$step) {
@@ -281,6 +285,13 @@ jobs:
             $target = (New-Object -ComObject WScript.Shell).CreateShortcut($startLnk).TargetPath
             if ($target -ne $exe) { Write-Error "[$step] Startmenü-Verknüpfung zeigt auf '$target'."; exit 1 }
           }
+          function Test-Language([string]$step, [string]$lang) {
+            $reg = (Get-ItemProperty $langKey -ErrorAction SilentlyContinue).Language
+            if ($reg -ne $lang) { Write-Error "[$step] Registry $langKey Language='$reg' statt '$lang'."; exit 1 }
+            if (-not (Select-String -Path $log -Pattern "Sprache: $lang \(Installer\)" -Quiet)) { Get-Content $log -ErrorAction SilentlyContinue; Write-Error "[$step] App startet nicht in der Installer-Sprache '$lang'."; exit 1 }
+            if (Test-Path $settings) { Get-Content $settings; Write-Error "[$step] Installer-Sprache hat settings.json verändert."; exit 1 }
+            Write-Host "[$step] App startet in der Installer-Sprache: $lang"
+          }
           function Start-Installed {
             Remove-Item $log -ErrorAction SilentlyContinue
             $p = Start-Process -FilePath $exe -ArgumentList "--no-dialogs" -PassThru
@@ -293,21 +304,32 @@ jobs:
 
           # 1) Erstinstallation
           if (Test-Path $dir) { Write-Error "$dir existiert schon vor der Installation."; exit 1 }
-          Invoke-Setup "install.log"
+          Invoke-Setup "install.log" "de"
           Test-Installed "Installation"
           $p = Start-Installed
+          Test-Language "Installation (Deutsch)" "de"
           Write-Host "Installierte App läuft (PID $($p.Id))."
 
           # 2) Update über die bestehende Installation, während die App läuft
           New-Item -ItemType File (Join-Path $dir "veraltet.dll") -Force | Out-Null
-          Invoke-Setup "update.log"
+          Invoke-Setup "update.log" "en"
           Test-Installed "Update"
           if (Test-Path (Join-Path $dir "veraltet.dll")) { Write-Error "Veraltete Datei der Vorversion wurde beim Update nicht entfernt."; exit 1 }
           $p.Refresh()
           if (-not $p.HasExited) { Stop-Process $p -Force; Write-Host "Hinweis: Laufende App wurde vom Setup nicht geschlossen (Datei war trotzdem ersetzbar)." }
           else { Write-Host "Laufende App wurde vom Setup für das Update geschlossen." }
           $p = Start-Installed
+          Test-Language "Update (Englisch)" "en"
           Stop-Process $p -Force
+          Start-Sleep -Seconds 2
+
+          # In der App gewählte Sprache hat Vorrang vor der Installer-Sprache
+          New-Item -ItemType Directory -Force (Split-Path $settings) | Out-Null
+          Set-Content $settings '{ "language": "de" }'
+          $p = Start-Installed
+          Stop-Process $p -Force
+          if (-not (Select-String -Path $log -Pattern "Sprache: de$" -Quiet)) { Get-Content $log; Write-Error "Gespeicherte Sprache hat keinen Vorrang vor der Installer-Sprache."; exit 1 }
+          Remove-Item $settings
           Start-Sleep -Seconds 2
 
           # 3) Deinstallation über den Uninstaller aus Apps & Features
@@ -318,8 +340,9 @@ jobs:
           Write-Host "Uninstaller ExitCode: $($u.ExitCode)"
           foreach ($f in @($exe, $startLnk, $deskLnk)) { if (Test-Path $f) { Write-Error "Nach der Deinstallation noch vorhanden: $f"; exit 1 } }
           if (Test-Path $regKey) { Write-Error "Eintrag unter Apps & Features nach der Deinstallation noch vorhanden."; exit 1 }
+          if (Test-Path $langKey) { Write-Error "$langKey nach der Deinstallation noch vorhanden."; exit 1 }
           if (Test-Path $dir) { Get-ChildItem $dir -Recurse | Select-Object FullName | Out-Host; Write-Error "$dir wurde nicht entfernt."; exit 1 }
-          Write-Host "Installertest bestanden: Installation, Start, Update und Deinstallation funktionieren."
+          Write-Host "Installertest bestanden: Installation, Start, Update, Installer-Sprache und Deinstallation funktionieren."
       - name: Starttest-Ergebnisse hochladen
         if: always()
         uses: actions/upload-artifact@v4

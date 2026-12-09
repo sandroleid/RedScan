@@ -98,6 +98,11 @@ Type: dirifempty; Name: "{app}"
 [Files]
 Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
+[Registry]
+; Im Setup gewählte Sprache (en/de) für die App: gilt, solange der Nutzer in der App keine eigene Sprache wählt
+; (die steht dann in %LOCALAPPDATA%\RedScan\settings.json und hat Vorrang). Wird bei jedem Update neu gesetzt.
+Root: HKLM; Subkey: "Software\{#AppName}"; ValueType: string; ValueName: "Language"; ValueData: "{language}"; Flags: uninsdeletekey
+
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Comment: "{cm:AppComment}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Comment: "{cm:AppComment}"; Tasks: desktopicon

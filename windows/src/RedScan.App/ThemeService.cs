@@ -38,7 +38,8 @@ public static class ThemeService
 }
 
 /// <summary>
-/// Sprache der Oberfläche. Start: --lang (nur für diesen Start) oder gespeicherter Wert, sonst Englisch.
+/// Sprache der Oberfläche. Start: --lang (nur für diesen Start), sonst in der App gewählter Wert,
+/// sonst die im Installer gewählte Sprache (HKLM\Software\RedScan, Wert „Language“), sonst Englisch.
 /// Ein Wechsel wird gespeichert und über <see cref="L.Changed"/> gemeldet (MainWindow baut die Ansicht neu auf).
 /// </summary>
 public static class LanguageService
@@ -46,8 +47,28 @@ public static class LanguageService
     public static void Initialize(string[] args)
     {
         var fromArgs = LanguageSettings.FromArgs(args);
-        L.Set(fromArgs ?? LanguageSettings.Load(ThemeSettings.DefaultPath));
-        App.Log($"Sprache: {LanguageSettings.ToKey(L.Current)}" + (fromArgs != null ? " (Kommandozeile)" : ""));
+        var saved = fromArgs == null ? LanguageSettings.LoadSaved(ThemeSettings.DefaultPath) : null;
+        var installer = fromArgs == null && saved == null ? InstallerLanguage() : null;
+        var (language, source) = LanguageSettings.Resolve(fromArgs, saved, installer);
+        L.Set(language);
+        // Format „Sprache: en“ bzw. „Sprache: de (Kommandozeile)“ – der Starttest prüft diese Zeilen
+        App.Log($"Sprache: {LanguageSettings.ToKey(L.Current)}" + (source is "Kommandozeile" or "Installer" ? $" ({source})" : ""));
+    }
+
+    /// <summary>Vom Installer geschriebene Sprache (en/de); null ohne Installation (z. B. ZIP) oder bei Fehlern.</summary>
+    private static AppLanguage? InstallerLanguage()
+    {
+        try
+        {
+            using var hklm = Microsoft.Win32.RegistryKey.OpenBaseKey(Microsoft.Win32.RegistryHive.LocalMachine, Microsoft.Win32.RegistryView.Registry64);
+            using var key = hklm.OpenSubKey(@"Software\RedScan");
+            return LanguageSettings.Parse(key?.GetValue("Language") as string);
+        }
+        catch (Exception ex)
+        {
+            App.Log("Installer-Sprache nicht lesbar: " + ex.Message);
+            return null;
+        }
     }
 
     public static void Set(AppLanguage language)
