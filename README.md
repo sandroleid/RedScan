@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="https://github.com/sandroleid/RedScan/releases/tag/v1.1.0"><img alt="macOS release" src="https://img.shields.io/github/v/release/sandroleid/RedScan?filter=v*&label=macOS&color=E82230"></a>
-  <a href="https://github.com/sandroleid/RedScan/releases/tag/windows-v1.1.0"><img alt="Windows release" src="https://img.shields.io/github/v/release/sandroleid/RedScan?filter=windows-v*&label=Windows&color=E82230"></a>
+  <a href="https://github.com/sandroleid/RedScan/releases/tag/windows-v1.1.1"><img alt="Windows release" src="https://img.shields.io/github/v/release/sandroleid/RedScan?filter=windows-v*&label=Windows&color=E82230"></a>
   <a href="https://github.com/sandroleid/RedScan/releases/tag/linux-v1.1.0"><img alt="Linux release" src="https://img.shields.io/github/v/release/sandroleid/RedScan?filter=linux-v*&label=Linux&color=E82230"></a>
   <br>
   <img alt="macOS" src="https://img.shields.io/badge/macOS-14%2B-1D1012?logo=apple">
@@ -23,7 +23,7 @@ operating system, open ports, services, web pages and certificates. The app is a
 | Platform | Technology | Folder | Release tag |
 |---|---|---|---|
 | **macOS** | Swift / SwiftUI, no dependencies | repository root | `v…` (e.g. `v1.1.0`) |
-| **Windows** | C# / .NET 8, WinUI 3 | [`windows/`](windows/) | `windows-v…` (e.g. `windows-v1.1.0`) |
+| **Windows** | C# / .NET 8, WinUI 3 | [`windows/`](windows/) | `windows-v…` (e.g. `windows-v1.1.1`) |
 | **Linux** (Fedora, Arch) | C# / .NET 8, GTK 4 / libadwaita | [`linux/`](linux/) | `linux-v…` (e.g. `linux-v1.1.0`) |
 
 ## Screenshots
@@ -180,8 +180,8 @@ the script is [`windows/installer/RedScan.iss`](windows/installer/RedScan.iss):
 
 ```powershell
 # PublishDir = output folder of /t:Publish (contains RedScan.exe); otherwise the version is read from RedScan.exe
-ISCC.exe /DPublishDir=C:\path\to\publish /DAppVersion=1.1.0 windows\installer\RedScan.iss
-# -> dist\RedScan-Setup-1.1.0.exe
+ISCC.exe /DPublishDir=C:\path\to\publish /DAppVersion=1.1.1 windows\installer\RedScan.iss
+# -> dist\RedScan-Setup-1.1.1.exe
 ```
 
 GitHub Actions (`.github/workflows/windows.yml`) tests and builds the Windows version on real Windows –
