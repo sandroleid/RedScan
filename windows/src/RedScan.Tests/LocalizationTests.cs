@@ -60,19 +60,45 @@ public sealed class LocalizationTests : IDisposable
 
     [Fact]
     public void Resolve_DefaultIsEnglish()
-        => Assert.Equal((AppLanguage.English, "Standard"), LanguageSettings.Resolve(null, null, null));
+        => Assert.Equal((AppLanguage.English, "Standard", false), LanguageSettings.Resolve(null, null, null));
 
     [Fact]
-    public void Resolve_InstallerLanguage_UsedWhenNothingSaved()
-        => Assert.Equal((AppLanguage.German, "Installer"), LanguageSettings.Resolve(null, null, AppLanguage.German));
+    public void Resolve_NewInstall_BeatsEarlierChoiceInApp()
+        => Assert.Equal((AppLanguage.German, "Installer", true),
+            LanguageSettings.Resolve(null, AppLanguage.English, AppLanguage.German, "20261209-1", null));
 
     [Fact]
-    public void Resolve_SavedChoice_BeatsInstaller()
-        => Assert.Equal((AppLanguage.English, "Einstellungen"), LanguageSettings.Resolve(null, AppLanguage.English, AppLanguage.German));
+    public void Resolve_NewUpdate_BeatsChoiceFromPreviousInstall()
+        => Assert.Equal((AppLanguage.German, "Installer", true),
+            LanguageSettings.Resolve(null, AppLanguage.English, AppLanguage.German, "20261209-2", "20261209-1"));
+
+    [Fact]
+    public void Resolve_ChoiceInApp_BeatsAlreadyAppliedInstall()
+        => Assert.Equal((AppLanguage.English, "Einstellungen", false),
+            LanguageSettings.Resolve(null, AppLanguage.English, AppLanguage.German, "20261209-1", "20261209-1"));
+
+    [Fact]
+    public void Resolve_InstallerWithoutId_OnlyWhenNothingSaved()
+    {
+        Assert.Equal((AppLanguage.German, "Installer", false), LanguageSettings.Resolve(null, null, AppLanguage.German));
+        Assert.Equal((AppLanguage.English, "Einstellungen", false), LanguageSettings.Resolve(null, AppLanguage.English, AppLanguage.German));
+    }
 
     [Fact]
     public void Resolve_CommandLine_BeatsEverything()
-        => Assert.Equal((AppLanguage.English, "Kommandozeile"), LanguageSettings.Resolve(AppLanguage.English, AppLanguage.German, AppLanguage.German));
+        => Assert.Equal((AppLanguage.English, "Kommandozeile", false),
+            LanguageSettings.Resolve(AppLanguage.English, AppLanguage.German, AppLanguage.German, "20261209-1", null));
+
+    [Fact]
+    public void ApplyInstaller_SavesLanguageAndId_KeepsTheme()
+    {
+        ThemeSettings.Save(SettingsPath, AppTheme.Light);
+        LanguageSettings.Save(SettingsPath, AppLanguage.English);
+        LanguageSettings.ApplyInstaller(SettingsPath, AppLanguage.German, "20261209-1");
+        Assert.Equal(AppLanguage.German, LanguageSettings.LoadSaved(SettingsPath));
+        Assert.Equal("20261209-1", LanguageSettings.LoadAppliedInstall(SettingsPath));
+        Assert.Equal(AppTheme.Light, ThemeSettings.Load(SettingsPath));
+    }
 
     [Fact]
     public void Theme_And_Language_ShareSettingsFile()

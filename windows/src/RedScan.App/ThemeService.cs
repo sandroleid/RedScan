@@ -38,36 +38,49 @@ public static class ThemeService
 }
 
 /// <summary>
-/// Sprache der Oberfläche. Start: --lang (nur für diesen Start), sonst in der App gewählter Wert,
-/// sonst die im Installer gewählte Sprache (HKLM\Software\RedScan, Wert „Language“), sonst Englisch.
+/// Sprache der Oberfläche – die zuletzt getroffene Wahl gewinnt (siehe <see cref="LanguageSettings.Resolve"/>):
+/// --lang (nur für diesen Start), sonst nach einer neuen Installation/einem Update die im Installer gewählte Sprache
+/// (HKLM\Software\RedScan: „Language“ und „InstallId“), sonst die in der App gewählte, sonst Englisch.
 /// Ein Wechsel wird gespeichert und über <see cref="L.Changed"/> gemeldet (MainWindow baut die Ansicht neu auf).
 /// </summary>
 public static class LanguageService
 {
     public static void Initialize(string[] args)
     {
+        var path = ThemeSettings.DefaultPath;
         var fromArgs = LanguageSettings.FromArgs(args);
-        var saved = fromArgs == null ? LanguageSettings.LoadSaved(ThemeSettings.DefaultPath) : null;
-        var installer = fromArgs == null && saved == null ? InstallerLanguage() : null;
-        var (language, source) = LanguageSettings.Resolve(fromArgs, saved, installer);
+        AppLanguage? saved = null, installer = null;
+        string? installId = null, applied = null;
+        if (fromArgs == null)
+        {
+            saved = LanguageSettings.LoadSaved(path);
+            applied = LanguageSettings.LoadAppliedInstall(path);
+            (installer, installId) = InstallerLanguage();
+        }
+        var (language, source, applyInstall) = LanguageSettings.Resolve(fromArgs, saved, installer, installId, applied);
+        if (applyInstall)
+        {
+            try { LanguageSettings.ApplyInstaller(path, language, installId!); }
+            catch (Exception ex) { App.Log("Installer-Sprache konnte nicht gespeichert werden: " + ex.Message); }
+        }
         L.Set(language);
-        // Format „Sprache: en“ bzw. „Sprache: de (Kommandozeile)“ – der Starttest prüft diese Zeilen
+        // Format „Sprache: en“ bzw. „Sprache: de (Kommandozeile|Installer)“ – der Starttest prüft diese Zeilen
         App.Log($"Sprache: {LanguageSettings.ToKey(L.Current)}" + (source is "Kommandozeile" or "Installer" ? $" ({source})" : ""));
     }
 
-    /// <summary>Vom Installer geschriebene Sprache (en/de); null ohne Installation (z. B. ZIP) oder bei Fehlern.</summary>
-    private static AppLanguage? InstallerLanguage()
+    /// <summary>Vom Installer geschriebene Sprache (en/de) und Kennung der Installation; null ohne Installation (z. B. ZIP).</summary>
+    private static (AppLanguage?, string?) InstallerLanguage()
     {
         try
         {
             using var hklm = Microsoft.Win32.RegistryKey.OpenBaseKey(Microsoft.Win32.RegistryHive.LocalMachine, Microsoft.Win32.RegistryView.Registry64);
             using var key = hklm.OpenSubKey(@"Software\RedScan");
-            return LanguageSettings.Parse(key?.GetValue("Language") as string);
+            return (LanguageSettings.Parse(key?.GetValue("Language") as string), key?.GetValue("InstallId") as string);
         }
         catch (Exception ex)
         {
             App.Log("Installer-Sprache nicht lesbar: " + ex.Message);
-            return null;
+            return (null, null);
         }
     }
 

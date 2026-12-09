@@ -99,9 +99,11 @@ Type: dirifempty; Name: "{app}"
 Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Registry]
-; Im Setup gewählte Sprache (en/de) für die App: gilt, solange der Nutzer in der App keine eigene Sprache wählt
-; (die steht dann in %LOCALAPPDATA%\RedScan\settings.json und hat Vorrang). Wird bei jedem Update neu gesetzt.
+; Im Setup gewählte Sprache (en/de) für die App. InstallId ist bei jeder Installation/jedem Update neu:
+; Beim ersten Start danach übernimmt die App diese Sprache (auch wenn vorher in der App eine andere gewählt war),
+; danach gilt wieder die Wahl in der App (%LOCALAPPDATA%\RedScan\settings.json).
 Root: HKLM; Subkey: "Software\{#AppName}"; ValueType: string; ValueName: "Language"; ValueData: "{language}"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\{#AppName}"; ValueType: string; ValueName: "InstallId"; ValueData: "{code:GetInstallId}"; Flags: uninsdeletekey
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Comment: "{cm:AppComment}"
@@ -112,6 +114,17 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
 
 [Code]
+var
+  InstallId: String;
+
+// Eindeutige Kennung dieses Setup-Laufs (Zeitstempel + Zufall), einmal erzeugt
+function GetInstallId(Param: String): String;
+begin
+  if InstallId = '' then
+    InstallId := GetDateTimeString('yyyymmddhhnnss', #0, #0) + '-' + IntToStr(Random(1000000));
+  Result := InstallId;
+end;
+
 function IsDedicatedAppDir: Boolean;
 begin
   Result := CompareText(ExtractFileName(RemoveBackslashUnlessRoot(ExpandConstant('{app}'))), '{#AppName}') = 0;

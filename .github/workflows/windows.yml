@@ -286,11 +286,20 @@ jobs:
             if ($target -ne $exe) { Write-Error "[$step] Startmenü-Verknüpfung zeigt auf '$target'."; exit 1 }
           }
           function Test-Language([string]$step, [string]$lang) {
-            $reg = (Get-ItemProperty $langKey -ErrorAction SilentlyContinue).Language
-            if ($reg -ne $lang) { Write-Error "[$step] Registry $langKey Language='$reg' statt '$lang'."; exit 1 }
+            $r = Get-ItemProperty $langKey -ErrorAction SilentlyContinue
+            if ($r.Language -ne $lang) { Write-Error "[$step] Registry $langKey Language='$($r.Language)' statt '$lang'."; exit 1 }
+            if (-not $r.InstallId) { Write-Error "[$step] Registry $langKey ohne InstallId."; exit 1 }
             if (-not (Select-String -Path $log -Pattern "Sprache: $lang \(Installer\)" -Quiet)) { Get-Content $log -ErrorAction SilentlyContinue; Write-Error "[$step] App startet nicht in der Installer-Sprache '$lang'."; exit 1 }
-            if (Test-Path $settings) { Get-Content $settings; Write-Error "[$step] Installer-Sprache hat settings.json verändert."; exit 1 }
-            Write-Host "[$step] App startet in der Installer-Sprache: $lang"
+            $saved = Get-Content $settings -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json
+            if ($saved.language -ne $lang -or $saved.installerLanguageApplied -ne $r.InstallId) { Get-Content $settings -ErrorAction SilentlyContinue; Write-Error "[$step] Installer-Sprache wurde nicht in settings.json übernommen."; exit 1 }
+            Write-Host "[$step] App startet in der Installer-Sprache: $lang (InstallId $($r.InstallId))"
+            $script:lastInstallId = $r.InstallId
+          }
+          function Set-LanguageInApp([string]$lang) {
+            # wie der Umschalter in den Einstellungen: nur "language" ändern, übrige Einträge behalten
+            $j = Get-Content $settings -Raw | ConvertFrom-Json
+            $j.language = $lang
+            $j | ConvertTo-Json | Set-Content $settings
           }
           function Start-Installed {
             Remove-Item $log -ErrorAction SilentlyContinue
@@ -308,27 +317,35 @@ jobs:
           Test-Installed "Installation"
           $p = Start-Installed
           Test-Language "Installation (Deutsch)" "de"
-          Write-Host "Installierte App läuft (PID $($p.Id))."
+          $firstId = $script:lastInstallId
+          Stop-Process $p -Force
+          Start-Sleep -Seconds 2
 
-          # 2) Update über die bestehende Installation, während die App läuft
+          # Danach in der App auf Englisch umgestellt: diese Wahl bleibt beim nächsten Start erhalten
+          Set-LanguageInApp "en"
+          $p = Start-Installed
+          if (-not (Select-String -Path $log -Pattern "Sprache: en$" -Quiet)) { Get-Content $log; Write-Error "In der App gewählte Sprache wurde beim Neustart von der Installer-Sprache überschrieben."; exit 1 }
+          Write-Host "In der App gewählte Sprache (en) bleibt nach Neustart erhalten."
+
+          # 2) Update über die bestehende Installation, während die App läuft – im Setup wieder Deutsch gewählt
           New-Item -ItemType File (Join-Path $dir "veraltet.dll") -Force | Out-Null
-          Invoke-Setup "update.log" "en"
+          Invoke-Setup "update.log" "de"
           Test-Installed "Update"
           if (Test-Path (Join-Path $dir "veraltet.dll")) { Write-Error "Veraltete Datei der Vorversion wurde beim Update nicht entfernt."; exit 1 }
           $p.Refresh()
           if (-not $p.HasExited) { Stop-Process $p -Force; Write-Host "Hinweis: Laufende App wurde vom Setup nicht geschlossen (Datei war trotzdem ersetzbar)." }
           else { Write-Host "Laufende App wurde vom Setup für das Update geschlossen." }
           $p = Start-Installed
-          Test-Language "Update (Englisch)" "en"
+          # Die neue Wahl im Setup (Deutsch) gewinnt gegen die frühere Wahl in der App (Englisch)
+          Test-Language "Update (Deutsch nach Englisch in der App)" "de"
+          if ($script:lastInstallId -eq $firstId) { Write-Error "InstallId hat sich beim Update nicht geändert."; exit 1 }
           Stop-Process $p -Force
           Start-Sleep -Seconds 2
 
-          # In der App gewählte Sprache hat Vorrang vor der Installer-Sprache
-          New-Item -ItemType Directory -Force (Split-Path $settings) | Out-Null
-          Set-Content $settings '{ "language": "de" }'
+          # Weiterer Start ohne Setup: bleibt Deutsch, Installer-Sprache wird nicht erneut angewendet
           $p = Start-Installed
           Stop-Process $p -Force
-          if (-not (Select-String -Path $log -Pattern "Sprache: de$" -Quiet)) { Get-Content $log; Write-Error "Gespeicherte Sprache hat keinen Vorrang vor der Installer-Sprache."; exit 1 }
+          if (-not (Select-String -Path $log -Pattern "Sprache: de$" -Quiet)) { Get-Content $log; Write-Error "Zweiter Start nach dem Update nicht auf Deutsch."; exit 1 }
           Remove-Item $settings
           Start-Sleep -Seconds 2
 
