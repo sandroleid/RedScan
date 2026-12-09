@@ -49,6 +49,32 @@ public sealed class LocalizationTests : IDisposable
     }
 
     [Fact]
+    public void LoadSaved_WithoutChoice_IsNull()
+    {
+        Assert.Null(LanguageSettings.LoadSaved(SettingsPath));
+        ThemeSettings.Save(SettingsPath, AppTheme.Light);
+        Assert.Null(LanguageSettings.LoadSaved(SettingsPath));
+        LanguageSettings.Save(SettingsPath, AppLanguage.German);
+        Assert.Equal(AppLanguage.German, LanguageSettings.LoadSaved(SettingsPath));
+    }
+
+    [Fact]
+    public void Resolve_DefaultIsEnglish()
+        => Assert.Equal((AppLanguage.English, "Standard"), LanguageSettings.Resolve(null, null, null));
+
+    [Fact]
+    public void Resolve_InstallerLanguage_UsedWhenNothingSaved()
+        => Assert.Equal((AppLanguage.German, "Installer"), LanguageSettings.Resolve(null, null, AppLanguage.German));
+
+    [Fact]
+    public void Resolve_SavedChoice_BeatsInstaller()
+        => Assert.Equal((AppLanguage.English, "Einstellungen"), LanguageSettings.Resolve(null, AppLanguage.English, AppLanguage.German));
+
+    [Fact]
+    public void Resolve_CommandLine_BeatsEverything()
+        => Assert.Equal((AppLanguage.English, "Kommandozeile"), LanguageSettings.Resolve(AppLanguage.English, AppLanguage.German, AppLanguage.German));
+
+    [Fact]
     public void Theme_And_Language_ShareSettingsFile()
     {
         ThemeSettings.Save(SettingsPath, AppTheme.Light);
