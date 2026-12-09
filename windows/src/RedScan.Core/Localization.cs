@@ -75,14 +75,37 @@ public static class LanguageSettings
     /// <summary>In settings.json gespeicherte Sprache; null, wenn der Nutzer (noch) keine gewählt hat.</summary>
     public static AppLanguage? LoadSaved(string path) => Parse(SettingsFile.Read(path, Key));
 
+    /// <summary>Schlüssel in settings.json: Kennung der Installation, deren Installer-Sprache schon übernommen wurde.</summary>
+    public const string AppliedInstallKey = "installerLanguageApplied";
+
+    public static string? LoadAppliedInstall(string path) => SettingsFile.Read(path, AppliedInstallKey);
+
+    /// <summary>Übernimmt die Installer-Sprache als gespeicherte Wahl und merkt sich die Installation (nur einmal je Setup).</summary>
+    public static void ApplyInstaller(string path, AppLanguage language, string installId)
+    {
+        Save(path, language);
+        SettingsFile.Write(path, AppliedInstallKey, installId);
+    }
+
     /// <summary>
-    /// Startsprache: Kommandozeile, sonst in der App gewählte Sprache, sonst die beim Installieren gewählte, sonst Englisch.
+    /// Startsprache – die zuletzt getroffene Wahl gewinnt:
+    /// 1. Kommandozeile (nur für diesen Start),
+    /// 2. Sprache eines neuen Setups (Installation/Update, dessen Kennung noch nicht übernommen wurde),
+    /// 3. in der App gewählte Sprache,
+    /// 4. Installer-Sprache ohne Kennung,
+    /// 5. Englisch.
+    /// <c>ApplyInstall</c>: Installer-Sprache jetzt in settings.json übernehmen.
     /// </summary>
-    public static (AppLanguage Language, string Source) Resolve(AppLanguage? fromArgs, AppLanguage? saved, AppLanguage? installer) =>
-        fromArgs is { } a ? (a, "Kommandozeile")
-        : saved is { } s ? (s, "Einstellungen")
-        : installer is { } i ? (i, "Installer")
-        : (AppLanguage.English, "Standard");
+    public static (AppLanguage Language, string Source, bool ApplyInstall) Resolve(
+        AppLanguage? fromArgs, AppLanguage? saved, AppLanguage? installer, string? installId = null, string? appliedInstallId = null)
+    {
+        if (fromArgs is { } a) return (a, "Kommandozeile", false);
+        if (installer is { } fresh && !string.IsNullOrEmpty(installId) && installId != appliedInstallId)
+            return (fresh, "Installer", true);
+        if (saved is { } s) return (s, "Einstellungen", false);
+        if (installer is { } i) return (i, "Installer", false);
+        return (AppLanguage.English, "Standard", false);
+    }
 
     /// <summary>Speichert die Sprache; andere Einträge in settings.json bleiben erhalten.</summary>
     public static void Save(string path, AppLanguage language) => SettingsFile.Write(path, Key, ToKey(language));
